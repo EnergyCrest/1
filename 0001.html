@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Güneş Enerjisi Atlası | EnergyCrest</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            solar: {
+              50: '#fffbeb',
+              100: '#fef3c7',
+              200: '#fde68a',
+              300: '#fcd34d',
+              400: '#fbbf24',
+              500: '#f59e0b',
+              600: '#d97706',
+              700: '#b45309',
+              800: '#92400e',
+              900: '#78350f',
+            },
+            deep: {
+              800: '#0f172a',
+              900: '#0b1120',
+              950: '#060a12'
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+  <!-- D3.js ve TopoJSON (İnteraktif Dünya Haritası) -->
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <script src="https://unpkg.com/topojson-client@3"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    .country-path {
+      cursor: pointer;
+      transition: fill 0.25s ease, stroke 0.25s ease, filter 0.2s ease;
+      stroke-width: 0.6px;
+    }
+    .country-path:hover {
+      filter: brightness(1.3);
+      stroke: #fbbf24;
+      stroke-width: 1.4px;
+    }
+    .country-selected {
+      stroke: #34d399 !important;
+      stroke-width: 2.2px !important;
+      filter: drop-shadow(0 0 6px rgba(52, 211, 153, 0.8));
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #060a12;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #f59e0b;
+    }
+    .hero-glow {
+      background: radial-gradient(circle at 50% 35%, rgba(245, 158, 11, 0.18) 0%, rgba(234, 88, 12, 0.04) 45%, transparent 70%);
+    }
+    .card-glow {
+      box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5), inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+    }
+  </style>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+<style>
+    body > header, body > footer { font-family: Inter, sans-serif; }
+    /* Sağ Üst Logo Arkası Işık (Glow) Efekti */
+    .logo-glow-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .logo-glow-wrap::before {
+      content: '';
+      position: absolute;
+      inset: -6px -14px;
+      background: radial-gradient(circle, rgba(165, 243, 252, 0.55) 0%, rgba(56, 189, 248, 0.35) 35%, rgba(14, 165, 233, 0.12) 60%, transparent 78%);
+      filter: blur(12px);
+      pointer-events: none;
+      z-index: 0;
+    }
+    .logo-glow-wrap img {
+      position: relative;
+      z-index: 1;
+      filter: drop-shadow(0 0 10px rgba(165, 243, 252, 0.45));
+    }
+
+</style>
+</head>
+<body class="bg-deep-950 text-slate-100 min-h-screen flex flex-col selection:bg-solar-500 selection:text-slate-950">
+
+  <!-- ================= NAVBAR ================= -->
+  <header class="sticky top-0 z-50 border-b border-slate-800/70 bg-[#060a12]/75 backdrop-blur-xl">
+    <div class="w-full px-5 sm:px-8 lg:px-14 h-16 flex items-center justify-between gap-4">
+      <a href="index.html" class="flex items-center gap-3 group shrink-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 via-cyan-500 to-amber-400 flex items-center justify-center text-slate-950 shadow-lg shadow-emerald-500/20 group-hover:scale-105 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+          </svg>
+        </div>
+        <span class="text-base sm:text-lg font-black tracking-tight text-white">EnergyCrest</span>
+      </a>
+
+      <div class="flex items-center gap-3 sm:gap-6 lg:gap-8">
+        <nav class="flex items-center gap-1 sm:gap-5 text-sm font-medium text-slate-300">
+          <!-- Güneş -->
+          <div class="relative group">
+            <button type="button" class="py-2 px-2 sm:px-2.5 rounded-lg hover:text-amber-400 hover:bg-slate-900/80 transition flex items-center gap-1">
+              <span>Güneş</span>
+              <svg class="w-3.5 h-3.5 opacity-70" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div class="invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-all duration-150 absolute left-0 top-full pt-1.5 w-44 z-50">
+              <div class="rounded-xl bg-[#0b1120] border border-slate-700/90 shadow-2xl p-1.5 flex flex-col">
+                <a href="0001.html" class="px-3 py-2 rounded-lg text-xs hover:bg-amber-500/15 hover:text-amber-300 transition">Atlas</a>
+                <a href="0002.html" class="px-3 py-2 rounded-lg text-xs hover:bg-amber-500/15 hover:text-amber-300 transition">Simülasyon</a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Rüzgâr -->
+          <div class="relative group">
+            <button type="button" class="py-2 px-2 sm:px-2.5 rounded-lg hover:text-cyan-400 hover:bg-slate-900/80 transition flex items-center gap-1">
+              <span>Rüzgâr</span>
+              <svg class="w-3.5 h-3.5 opacity-70" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div class="invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-all duration-150 absolute left-0 top-full pt-1.5 w-44 z-50">
+              <div class="rounded-xl bg-[#0b1120] border border-slate-700/90 shadow-2xl p-1.5 flex flex-col">
+                <a href="0003.html" class="px-3 py-2 rounded-lg text-xs hover:bg-cyan-500/15 hover:text-cyan-300 transition">Atlas</a>
+                <a href="0004.html" class="px-3 py-2 rounded-lg text-xs hover:bg-cyan-500/15 hover:text-cyan-300 transition">Simülasyon</a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Hidroelektrik -->
+          <div class="relative group">
+            <button type="button" class="py-2 px-2 sm:px-2.5 rounded-lg hover:text-blue-400 hover:bg-slate-900/80 transition flex items-center gap-1">
+              <span>Hidroelektrik</span>
+              <svg class="w-3.5 h-3.5 opacity-70" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div class="invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-all duration-150 absolute left-0 top-full pt-1.5 w-44 z-50">
+              <div class="rounded-xl bg-[#0b1120] border border-slate-700/90 shadow-2xl p-1.5 flex flex-col">
+                <a href="0005.html" class="px-3 py-2 rounded-lg text-xs hover:bg-blue-500/15 hover:text-blue-300 transition">Atlas</a>
+                <a href="0006.html" class="px-3 py-2 rounded-lg text-xs hover:bg-blue-500/15 hover:text-blue-300 transition">Simülasyon</a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Nükleer -->
+          <div class="relative group">
+            <button type="button" class="py-2 px-2 sm:px-2.5 rounded-lg hover:text-purple-400 hover:bg-slate-900/80 transition flex items-center gap-1">
+              <span>Nükleer</span>
+              <svg class="w-3.5 h-3.5 opacity-70" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div class="invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-all duration-150 absolute right-0 top-full pt-1.5 w-44 z-50">
+              <div class="rounded-xl bg-[#0b1120] border border-slate-700/90 shadow-2xl p-1.5 flex flex-col">
+                <a href="0007.html" class="px-3 py-2 rounded-lg text-xs hover:bg-purple-500/15 hover:text-purple-300 transition">Atlas</a>
+                <a href="0008.html" class="px-3 py-2 rounded-lg text-xs hover:bg-purple-500/15 hover:text-purple-300 transition">Simülasyon</a>
+              </div>
+            </div>
+          </div>
+        </nav>
+
+        <!-- SAĞ ÜST LOGO ALANI -->
+        <div class="logo-glow-wrap shrink-0 pl-2 sm:pl-4">
+          <img src="logo.png" alt="Logo" class="h-10 sm:h-12 w-auto object-contain select-none" />
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-grow">
+    <!-- ================= 1. GİRİŞ: HERO BÖLÜMÜ ================= -->
+    <section id="hero" class="relative min-h-[calc(100vh-4rem)] flex flex-col items-center justify-center text-center px-4 sm:px-6 lg:px-8 hero-glow overflow-hidden">
+      <div class="absolute -top-32 left-1/2 -translate-x-1/2 w-[700px] h-[400px] bg-solar-500/15 blur-[120px] rounded-full pointer-events-none"></div>
+      <div class="absolute bottom-10 left-1/4 w-[350px] h-[250px] bg-orange-500/10 blur-[100px] rounded-full pointer-events-none"></div>
+
+      <div class="relative z-10 max-w-4xl mx-auto space-y-6">
+        <h1 class="text-6xl sm:text-8xl lg:text-9xl font-black text-white tracking-tight leading-none drop-shadow-sm">
+          Güneş Enerjisi
+        </h1>
+
+        <p class="text-lg sm:text-2xl text-slate-300 font-light max-w-2xl mx-auto leading-relaxed">
+          Yıldızımızın tükenmez ışınımından doğan temiz gücü keşfedin. Fotovoltaik hücrelerin elektriğe dönüştüğü küresel potansiyel atlası.
+        </p>
+      </div>
+
+      <a href="#nedir" class="absolute bottom-8 left-1/2 -translate-x-1/2 text-slate-500 hover:text-solar-400 transition duration-300 flex flex-col items-center gap-1.5 text-xs font-medium">
+        <span>Aşağı Kaydır</span>
+        <svg class="w-5 h-5 animate-bounce" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path>
+        </svg>
+      </a>
+    </section>
+
+    <!-- ================= 2. GÜNEŞ ENERJİSİ NEDİR? ================= -->
+    <section id="nedir" class="py-24 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto border-t border-slate-900 text-center">
+      <div class="max-w-3xl mx-auto">
+        <h2 class="text-3xl sm:text-5xl font-black text-white tracking-tight">
+          Güneş Enerjisi Nedir?
+        </h2>
+        <p class="mt-6 text-base sm:text-xl text-slate-300 font-light leading-relaxed">
+          Güneş enerjisi, Güneş çekirdeğindeki füzyon tepkimeleri sonucu uzaya yayılan elektromanyetik ışınımın yeryüzüne ulaşan kısmından elde edilen yenilenebilir enerjidir. Fotovoltaik (PV) güneş panelleri fotonları doğrudan doğru akım (DC) elektriğine dönüştürürken, yoğunlaştırılmış güneş enerjisi (CSP) sistemleri ısıyı buhara çevirerek türbinleri döndürür. Sessiz, modüler ve sıfır emisyonlu yapısıyla küresel enerji dönüşümünün en hızlı büyüyen kaynağıdır.
+        </p>
+      </div>
+    </section>
+
+    <!-- ================= 3. DÜNYA HARİTASI VE DETAY KARTI ================= -->
+    <section id="dunya-haritasi" class="py-16 bg-deep-900/40 border-t border-slate-800/80">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+          <div>
+            <div class="inline-flex items-center gap-2 text-solar-400 text-xs font-semibold uppercase tracking-wider mb-1">
+              ETKİLEŞİMLİ KÜRESEL ATLAS
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-bold text-white">
+              Dünya Güneş Enerjisi Potansiyeli ve Kurulu Güç Haritası
+            </h2>
+            <p class="text-slate-400 text-sm mt-1">
+              Haritada bir ülkeye tıklayın veya arama kutusundan seçerek kurulu güç, ışınım potansiyeli ve öncü santral verilerini inceleyin.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="relative w-full sm:w-64">
+              <input type="text" id="countrySearchInput" placeholder="Ülke ara (örn: Türkiye, Çin)..."
+                class="w-full bg-deep-900 border border-slate-700 text-sm rounded-xl px-4 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-solar-400 focus:ring-1 focus:ring-solar-400 transition" />
+              <svg class="w-4 h-4 text-slate-400 absolute right-3.5 top-3.5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+              </svg>
+            </div>
+
+            <button onclick="selectCountryByName('Turkey')" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 transition font-medium">
+              🇹🇷 Türkiye
+            </button>
+
+            <button id="viewToggleBtn" onclick="toggleViewMode()" class="px-3.5 py-2 rounded-xl bg-solar-500/15 hover:bg-solar-500/25 border border-solar-500/40 text-xs text-solar-300 font-semibold transition flex items-center gap-1.5 shadow-sm">
+              <span id="viewToggleIcon">📋</span>
+              <span id="viewToggleText">Liste Görünümü</span>
+            </button>
+
+            <button onclick="resetZoom()" id="resetBtn" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-300 transition" title="Haritayı Sıfırla">
+              ⟲ Sıfırla
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+          <!-- Sol: Harita veya Liste (8 Sütun) -->
+          <div class="lg:col-span-8 bg-deep-900 border border-slate-800 rounded-3xl p-3 sm:p-5 relative overflow-hidden shadow-2xl min-h-[480px]">
+
+            <div id="map-view-wrapper" class="transition-all duration-300 opacity-100 block">
+              <div class="absolute top-6 left-6 z-10 bg-deep-950/80 backdrop-blur border border-slate-800/80 px-3.5 py-2.5 rounded-xl text-xs flex flex-col gap-1.5 shadow-md">
+                <span class="text-slate-300 font-semibold text-[11px] uppercase tracking-wider">KURULU GÜÇ (GW)</span>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="w-3.5 h-3.5 rounded bg-[#1e293b]"></span>
+                  <span class="text-slate-400">&lt; 15 GW</span>
+                  <span class="w-3.5 h-3.5 rounded bg-[#d97706] ml-1"></span>
+                  <span class="text-slate-400">15-50</span>
+                  <span class="w-3.5 h-3.5 rounded bg-[#f59e0b] ml-1"></span>
+                  <span class="text-slate-400">50-150</span>
+                  <span class="w-3.5 h-3.5 rounded bg-[#10b981] ml-1"></span>
+                  <span class="text-slate-400">150+ GW</span>
+                </div>
+              </div>
+
+              <div class="absolute bottom-6 left-6 z-10 hidden sm:flex items-center gap-2 bg-deep-950/80 backdrop-blur border border-slate-800/80 px-3 py-1.5 rounded-lg text-xs text-slate-400">
+                <svg class="w-4 h-4 text-solar-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122"></path></svg>
+                <span>Mouse tekerleğiyle yakınlaşın, sürükleyerek kaydırın.</span>
+              </div>
+
+              <div id="map-container" class="w-full aspect-[16/10] min-h-[380px] sm:min-h-[460px] flex items-center justify-center relative">
+                <div id="map-loader" class="absolute inset-0 flex items-center justify-center bg-deep-900 z-20">
+                  <div class="flex flex-col items-center gap-3">
+                    <div class="w-8 h-8 border-4 border-solar-500 border-t-transparent rounded-full animate-spin"></div>
+                    <span class="text-sm text-slate-400">Dünya Haritası Yükleniyor...</span>
+                  </div>
+                </div>
+                <svg id="world-map" class="w-full h-full block"></svg>
+              </div>
+            </div>
+
+            <div id="list-view-wrapper" class="hidden transition-all duration-300 opacity-0 py-1">
+              <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-800">
+                <div>
+                  <h3 class="text-base font-bold text-white flex items-center gap-2">
+                    <span>📊 Ülke Güneş Enerjisi Karşılaştırma Listesi</span>
+                  </h3>
+                  <p class="text-xs text-slate-400 mt-0.5">Kurulu güç, yıllık ışınım potansiyeli ve santral verilerini karşılaştırın. İncelemek için ülkeye tıklayın.</p>
+                </div>
+                <span class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 hidden sm:inline-block font-mono">
+                  Toplam 15 Ülke
+                </span>
+              </div>
+
+              <div class="overflow-x-auto max-h-[430px] rounded-2xl border border-slate-800/90">
+                <table class="w-full text-left text-xs">
+                  <thead class="bg-deep-950/90 text-slate-400 uppercase tracking-wider text-[11px] sticky top-0 z-10 border-b border-slate-800">
+                    <tr>
+                      <th class="py-3 px-3.5">Sıra & Ülke</th>
+                      <th class="py-3 px-3">Kurulu Güç</th>
+                      <th class="py-3 px-3">Işınım (GHI)</th>
+                      <th class="py-3 px-3 hidden md:table-cell">Pay</th>
+                      <th class="py-3 px-3 hidden lg:table-cell">Yıllık Güneşlenme</th>
+                      <th class="py-3 px-3 hidden sm:table-cell">Önemli Santral</th>
+                      <th class="py-3 px-3 text-right">Aksiyon</th>
+                    </tr>
+                  </thead>
+                  <tbody id="country-table-body" class="divide-y divide-slate-800/60 bg-deep-900/60"></tbody>
+                </table>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Sağ: Detay Kartı (4 Sütun) -->
+          <div class="lg:col-span-4 bg-deep-900 border border-slate-800 rounded-3xl p-6 shadow-2xl flex flex-col justify-between min-h-[480px]">
+            <div id="country-details">
+              <div class="flex items-center justify-between pb-5 border-b border-slate-800">
+                <div>
+                  <div class="text-xs font-semibold text-solar-400 uppercase tracking-wider">SEÇİLİ ÜLKE İNCELEMESİ</div>
+                  <h3 id="detail-name" class="text-2xl font-black text-white mt-0.5 flex items-center gap-2">
+                    <span id="detail-flag" class="text-2xl font-bold text-slate-300">TR</span>
+                    <span id="detail-title">Türkiye</span>
+                  </h3>
+                </div>
+                <div id="detail-rank" class="px-2.5 py-1 rounded-lg bg-solar-500/10 border border-solar-500/30 text-solar-300 font-bold text-xs">
+                  Dünya #13
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3 my-5">
+                <div class="bg-deep-950 p-3.5 rounded-2xl border border-slate-800/80">
+                  <span class="text-[11px] text-slate-400 block uppercase font-medium">KURULU GÜÇ</span>
+                  <span id="detail-capacity" class="text-xl font-extrabold text-amber-400">29.8 GW</span>
+                  <span class="text-[10px] text-slate-500 block mt-0.5">Çatı & Arazi Tipi GES</span>
+                </div>
+
+                <div class="bg-deep-950 p-3.5 rounded-2xl border border-slate-800/80">
+                  <span class="text-[11px] text-slate-400 block uppercase font-medium">ORT. IŞINIM (GHI)</span>
+                  <span id="detail-potential" class="text-xl font-extrabold text-orange-400">1.520 kWh/m²</span>
+                  <span class="text-[10px] text-slate-500 block mt-0.5">Yıllık toplam</span>
+                </div>
+
+                <div class="bg-deep-950 p-3.5 rounded-2xl border border-slate-800/80">
+                  <span class="text-[11px] text-slate-400 block uppercase font-medium">KÜRESEL PAYI</span>
+                  <span id="detail-share" class="text-xl font-extrabold text-emerald-400">%1.1</span>
+                  <span class="text-[10px] text-slate-500 block mt-0.5">Dünya kapasitesinde</span>
+                </div>
+
+                <div class="bg-deep-950 p-3.5 rounded-2xl border border-slate-800/80">
+                  <span class="text-[11px] text-slate-400 block uppercase font-medium">GÜNEŞLENME SÜRESİ</span>
+                  <span id="detail-hours" class="text-xl font-extrabold text-violet-400">2.741 sa/yıl</span>
+                  <span class="text-[10px] text-slate-500 block mt-0.5">Günlük ort. 7.5 saat</span>
+                </div>
+              </div>
+
+              <div class="space-y-3">
+                <div class="bg-deep-950/70 p-3.5 rounded-xl border border-slate-800/60">
+                  <span class="text-xs font-semibold text-slate-300 block mb-1">☀️ Sembolik / Öncü Santral:</span>
+                  <p id="detail-plant" class="text-sm text-slate-300 font-medium">Kalyon Karapınar GES (1.350 MWp - Konya)</p>
+            <p id="detail-date" class="mt-2 text-xs text-slate-500">Veri dönemi: Kasım 2026 · Alındığı tarih: 30.12.2026</p>
+                </div>
+
+                <div class="bg-deep-950/70 p-3.5 rounded-xl border border-slate-800/60">
+                  <span class="text-xs font-semibold text-slate-300 block mb-1">⚡ Stratejik Özet & Gelecek Hedefi:</span>
+                  <p id="detail-desc" class="text-xs text-slate-400 leading-relaxed">
+                    Yüksek güneşlenme süresi ve geniş arazi potansiyeliyle Avrupa'nın en hızlı büyüyen güneş pazarlarından biridir. 2035 hedefi 52.9 GW kurulu güce ulaşmaktır.
+                  </p>
+                </div>
+
+                <div class="bg-[#1a160c] border border-solar-500/40 p-3.5 rounded-2xl flex items-center justify-between text-xs gap-3">
+                  <div class="flex items-center gap-2">
+                    <span class="text-solar-400 font-bold whitespace-nowrap">📌 Veri Kaynağı:</span>
+                    <span id="detail-source" class="text-slate-200 font-medium">TEİAŞ, ETKB & Global Solar Atlas</span>
+                  </div>
+                  <span class="text-[11px] bg-slate-800/90 text-slate-300 px-3 py-1.5 rounded-xl border border-slate-700 whitespace-nowrap text-center leading-tight">
+                    Resmi Doğrulandı
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-6 pt-4 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+              <span id="card-footer-note">Global Solar Atlas / IEA & IRENA</span>
+              <button onclick="downloadReport()" class="text-solar-400 hover:text-solar-300 font-medium inline-flex items-center gap-1 transition">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                Veri Özeti Al
+              </button>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ================= 4. SIKÇA SORULAN SORULAR (5 SORU) ================= -->
+    <section id="sss" class="py-24 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto">
+      <div class="text-center max-w-2xl mx-auto mb-12">
+        <h2 class="text-3xl sm:text-4xl font-black text-white tracking-tight">
+          Sıkça Sorulan Sorular
+        </h2>
+      </div>
+
+      <div id="faq-accordion-list" class="space-y-3"></div>
+    </section>
+
+    <div id="toast" class="fixed bottom-6 right-6 z-50 bg-solar-500 text-slate-950 px-4 py-2.5 rounded-xl font-semibold text-sm shadow-xl transform translate-y-20 opacity-0 transition duration-300 pointer-events-none">
+      Bilgi kopyalandı!
+    </div>
+
+    <div id="map-tooltip" class="absolute z-50 pointer-events-none bg-deep-950/95 border border-slate-700 text-white px-3 py-2 rounded-xl text-xs shadow-2xl opacity-0 transition-opacity duration-150 backdrop-blur">
+      <div id="tooltip-country" class="font-bold text-sm text-solar-400">Ülke</div>
+      <div id="tooltip-cap" class="text-slate-300">Kurulu Güç: -</div>
+      <div id="tooltip-pot" class="text-slate-400 text-[11px]">Işınım: -</div>
+    </div>
+    <p class="max-w-4xl mx-auto px-4 pb-10 text-center text-xs text-slate-500">Veri tarihi: 2025 sonu (Türkiye: Kasım 2026). Kaynak: IRENA, Ember, Enerji ve Tabii Kaynaklar Bakanlığı. Dünya payları kapasiteden hesaplanmıştır.</p>
+  </main>
+
+  <!-- ================= FOOTER ================= -->
+  <footer class="relative z-10 border-t border-slate-800/80 bg-[#060a12]/90 backdrop-blur-md py-8 text-center text-xs text-slate-500">
+    <div class="w-full px-5 sm:px-8 lg:px-14 flex items-center justify-center">
+      <div class="font-semibold text-slate-300">
+        EnergyCrest &copy; 2026
+      </div>
+    </div>
+  </footer>
+
+  <!-- ================= JAVASCRIPT ================= -->
+  <script>
+    const solarDatabase = {
+      "China": {
+        name: "Çin",
+        date: "Veri dönemi: 2025 sonu · Alındığı tarih: 30.12.2026",
+        code: "CN",
+        capacity: "1202 GW",
+        potential: "1.450 - 1.900 kWh/m²",
+        share: "%50.3",
+        hours: "2.200 - 3.000 sa/yıl",
+        rank: "Dünya #1 (Lider)",
+        plant: "Tengger Desert Solar Park (1.547 MW) & Xinjiang",
+        desc: "Dünyadaki güneş paneli, hücre ve inverter üretiminin %80'inden fazlasını gerçekleştiren Çin, kurulu güçte açık ara dünya lideridir.",
+        source: "NEA, CPIA & IEA-PVPS"
+      },
+      "United States of America": {
+        name: "Amerika Birleşik Devletleri",
+        date: "Veri dönemi: 2025 sonu · Alındığı tarih: 30.12.2026",
+        code: "US",
+        capacity: "210+ GW",
+        potential: "1.600 - 2.300 kWh/m²",
+        share: "%8.8",
+        hours: "2.600 - 3.600 sa/yıl",
+        rank: "Dünya #2",
+        plant: "Solar Star (579 MW - Kaliforniya) & Topaz",
+        desc: "Kaliforniya, Teksas ve Arizona çöllerindeki dev PV ve CSP santralleriyle hem çatı hem şebeke ölçeğinde hızla büyümektedir.",
+        source: "SEIA & EIA"
+      },
+      "India": {
+        name: "Hindistan",
+        date: "Veri dönemi: 2025 sonu · Alındığı tarih: 30.12.2026",
+        code: "IN",
+        capacity: "135.5 GW",
+        potential: "1.750 - 2.150 kWh/m²",
+        share: "%5.7",
+        hours: "2.500 - 3.200 sa/yıl",
+        rank: "Dünya #3",
+        plant: "Bhadla Solar Park (2.245 MW - Rajasthan)",
+        desc: "Rajasthan ve Gujarat çöllerinde dünyanın en büyük güneş parklarını kuran Hindistan, 2030 için 280 GW güneş kapasitesi hedeflemektedir.",
+        source: "MNRE & IRENA"
+      },
+      "Japan": {
+        name: "Japonya",
+        date: "Veri dönemi: 2025 sonu · Alındığı tarih: 30.12.2026",
+        code: "JP",
+        capacity: "90+ GW",
+        potential: "1.200 - 1.450 kWh/m²",
+        share: "%3.9",
+        hours: "1.800 - 2.100 sa/yıl",
+        rank: "Dünya #5",
+        plant: "Setouchi Kirei Mega Solar (235 MW)",
+        desc: "Sınırlı arazi yüzölçümü nedeniyle çatı üstü, yüzer (floating) GES ve tarımsal güneş (agrivoltaic) uygulamalarında dünya öncüsüdür.",
+        source: "JPEA & METI"
+      },
+      "Germany": {
+        name: "Almanya",
+        date: "Veri dönemi: 2025 sonu · Alındığı tarih: 30.12.2026",
+        code: "DE",
+        capacity: "106 GW",
+        potential: "1.050 - 1.250 kWh/m²",
+        share: "%4.4",
+        hours: "1.500 - 1.850 sa/yıl",
+        rank: "Dünya #4 (Avrupa #1)",
+        plant: "Witznitz Solar Park (650 MW - Saksonya)",
+        desc: "Orta düzey güneşlenmeye rağmen güçlü teşvik ve çatı GES politikalarıyla Avrupa'nın açık ara en büyük güneş enerjisi üreticisidir.",
+        source: "Fraunhofer ISE & BSW"
+      },
+      "Brazil": {
+        name: "Brezilya",
+        date: "Veri dönemi: 2025 sonu · Alındığı tarih: 30.12.2026",
+        code: "BR",
+        capacity: "64.7 GW",
+        potential: "1.750 - 2.250 kWh/m²",
+        share: "%2.7",
+        hours: "2.400 - 3.000 sa/yıl",
+        rank: "Dünya #6",
+        plant: "São Gonçalo Solar Park (864 MW - Piauí)",
+        desc: "Ekvator kuşağına yakınlığı sayesinde yüksek ışınıma sahiptir; dağınık üretim (çatı ve çiftlik GES) rekor hızla büyümektedir.",
+        source: "ABSOLAR & IRENA"
+      },
+      "Spain": {
+        name: "İspanya",
+        date: "Veri dönemi: 2025 sonu · Alındığı tarih: 30.12.2026",
+        code: "ES",
+        capacity: "47.2 GW",
+        potential: "1.650 - 2.100 kWh/m²",
+        share: "%2.0",
+        hours: "2.500 - 3.000 sa/yıl",
+        rank: "Dünya #7",
+        plant: "Núñez de Balboa (500 MW - Extremadura)",
+        desc: "Avrupa'nın en yüksek ışınım alan ülkelerindendir. Hem şebeke ölçekli PV hem de termal güneş (CSP) teknolojisinde liderler arasındadır.",
+        source: "UNEF & Red Eléctrica"
+      },
+      "Australia": {
+        name: "Avustralya",
+        date: "Veri dönemi: 2025 sonu · Alındığı tarih: 30.12.2026",
+        code: "AU",
+        capacity: "41.1 GW",
+        potential: "1.850 - 2.400 kWh/m²",
+        share: "%1.7",
+        hours: "2.700 - 3.500 sa/yıl",
+        rank: "Dünya #9 (Kişi Başı #1)",
+        plant: "Western Downs Green Power Hub (460 MW)",
+        desc: "Evlerin %35'inden fazlasında çatı tipi güneş paneli bulunur. Kişi başına düşen güneş kapasitesinde dünya birincisidir.",
+        source: "Clean Energy Council (CEC)"
+      },
+      "Italy": {
+        name: "İtalya",
+        date: "Veri dönemi: 2025 sonu · Alındığı tarih: 30.12.2026",
+        code: "IT",
+        capacity: "41.2 GW",
+        potential: "1.350 - 1.750 kWh/m²",
+        share: "%1.7",
+        hours: "2.000 - 2.600 sa/yıl",
+        rank: "Dünya #8",
+        plant: "Troia Solar Farm (103 MW - Puglia)",
+        desc: "Güney bölgelerdeki yüksek ışınım sayesinde elektrik tüketiminin %10'undan fazlasını güneşten sağlar; batarya entegrasyonu hızla artmaktadır.",
+        source: "GSE & Terna"
+      },
+      "South Korea": {
+        name: "Güney Kore",
+        date: "Veri dönemi: 2025 sonu · Alındığı tarih: 30.12.2026",
+        code: "KR",
+        capacity: "30.4 GW",
+        potential: "1.250 - 1.450 kWh/m²",
+        share: "%1.3",
+        hours: "2.100 - 2.350 sa/yıl",
+        rank: "Dünya #11",
+        plant: "Saemangeum Floating Solar (300 MW+)",
+        desc: "Yüksek verimli hücre üretimi ve baraj/göl yüzeylerinde kurulan dev yüzer güneş santralleriyle öne çıkar.",
+        source: "KEA & IRENA"
+      },
+      "Netherlands": {
+        name: "Hollanda",
+        date: "Veri dönemi: 2025 sonu · Alındığı tarih: 30.12.2026",
+        code: "NL",
+        capacity: "25.9 GW",
+        potential: "1.000 - 1.150 kWh/m²",
+        share: "%1.1",
+        hours: "1.550 - 1.750 sa/yıl",
+        rank: "Dünya #12",
+        plant: "Vlagtwedde Solar Park (110 MW)",
+        desc: "Kısıtlı güneşlenme süresine rağmen Avrupa'da kişi başına düşen en yüksek güneş kapasitelerinden birine sahiptir.",
+        source: "Holland Solar & TenneT"
+      },
+      "Turkey": {
+        name: "Türkiye",
+        date: "Veri dönemi: Kasım 2026 · Alındığı tarih: 30.12.2026",
+        code: "TR",
+        capacity: "29.8 GW",
+        potential: "1.520 kWh/m²",
+        share: "%1.1",
+        hours: "2.741 sa/yıl",
+        rank: "Dünya #13",
+        plant: "Kalyon Karapınar GES (1.350 MWp - Konya)",
+        desc: "Yüksek güneşlenme süresi ve geniş arazi potansiyeliyle Avrupa'nın en hızlı büyüyen güneş pazarlarından biridir. 2035 hedefi 52.9 GW kurulu güce ulaşmaktır.",
+        source: "TEİAŞ, ETKB & Global Solar Atlas"
+      },
+      "France": {
+        name: "Fransa",
+        date: "Veri dönemi: 2025 sonu · Alındığı tarih: 30.12.2026",
+        code: "FR",
+        capacity: "31.2 GW",
+        potential: "1.200 - 1.650 kWh/m²",
+        share: "%1.3",
+        hours: "1.800 - 2.700 sa/yıl",
+        rank: "Dünya #10",
+        plant: "Cestas Solar Park (300 MW - Bordeaux)",
+        desc: "Büyük otoparklarda güneş paneli zorunluluğu ve agrivoltaic projeleriyle 2050 yılına kadar 100 GW kapasite hedeflemektedir.",
+        source: "SER & RTE"
+      },
+      "United Arab Emirates": {
+        name: "Birleşik Arap Emirlikleri",
+        date: "Veri dönemi: 2025 sonu · Alındığı tarih: 30.12.2026",
+        code: "AE",
+        capacity: "7.5 GW",
+        potential: "2.100 - 2.350 kWh/m²",
+        share: "%0.3",
+        hours: "3.400 - 3.600 sa/yıl",
+        rank: "Dünya Maliyet Lideri",
+        plant: "Al Dhafra Solar PV (2.000 MW) & MBR Solar Park",
+        desc: "Yılın neredeyse her günü açık gökyüzü ve yüksek ışınım sayesinde dünyada kWh başına en düşük güneş elektriği fiyatlarına ulaşan ülkedir.",
+        source: "DEWA & IRENA"
+      },
+      "Chile": {
+        name: "Şili",
+        date: "Veri dönemi: 2025 sonu · Alındığı tarih: 30.12.2026",
+        code: "CL",
+        capacity: "12.1 GW",
+        potential: "2.200 - 2.600 kWh/m²",
+        share: "%0.5",
+        hours: "3.500 - 4.000 sa/yıl",
+        rank: "Işınım Lideri (Atacama)",
+        plant: "Cerro Dominador (100 MW PV + 110 MW CSP)",
+        desc: "Atacama Çölü dünyadaki en yüksek güneş ışınımına sahip bölgedir. PV ve erimiş tuz depolamalı CSP tesisleriyle gece dahi güneş elektriği üretir.",
+        source: "ACESOL & CNE"
+      }
+    };
+
+    const aliasMap = {
+      "cin": "China", "çin": "China", "china": "China", "cn": "China",
+      "abd": "United States of America", "amerika": "United States of America", "usa": "United States of America", "us": "United States of America",
+      "hindistan": "India", "india": "India", "in": "India",
+      "japonya": "Japan", "japan": "Japan", "jp": "Japan",
+      "almanya": "Germany", "germany": "Germany", "de": "Germany",
+      "brezilya": "Brazil", "brazil": "Brazil", "br": "Brazil",
+      "ispanya": "Spain", "spain": "Spain", "es": "Spain",
+      "avustralya": "Australia", "australia": "Australia", "au": "Australia",
+      "italya": "Italy", "italy": "Italy", "it": "Italy",
+      "guney kore": "South Korea", "güney kore": "South Korea", "kore": "South Korea", "kr": "South Korea",
+      "hollanda": "Netherlands", "netherlands": "Netherlands", "nl": "Netherlands",
+      "turkiye": "Turkey", "türkiye": "Turkey", "turkey": "Turkey", "tr": "Turkey",
+      "fransa": "France", "france": "France", "fr": "France",
+      "bae": "United Arab Emirates", "birlesik arap emirlikleri": "United Arab Emirates", "dubai": "United Arab Emirates", "ae": "United Arab Emirates",
+      "sili": "Chile", "şili": "Chile", "chile": "Chile", "cl": "Chile"
+    };
+
+    let currentView = 'map';
+
+    window.toggleViewMode = function() {
+      const mapView = document.getElementById('map-view-wrapper');
+      const listView = document.getElementById('list-view-wrapper');
+      const toggleText = document.getElementById('viewToggleText');
+      const toggleIcon = document.getElementById('viewToggleIcon');
+      const resetBtn = document.getElementById('resetBtn');
+
+      if (currentView === 'map') {
+        mapView.classList.add('opacity-0');
+        setTimeout(() => {
+          mapView.classList.add('hidden');
+          mapView.classList.remove('block');
+          listView.classList.remove('hidden');
+          listView.classList.add('block');
+          setTimeout(() => {
+            listView.classList.remove('opacity-0');
+            listView.classList.add('opacity-100');
+          }, 20);
+        }, 200);
+        toggleText.textContent = "Harita Görünümü";
+        toggleIcon.textContent = "🗺️";
+        resetBtn.style.display = "none";
+        currentView = 'list';
+      } else {
+        listView.classList.add('opacity-0');
+        setTimeout(() => {
+          listView.classList.add('hidden');
+          listView.classList.remove('block');
+          mapView.classList.remove('hidden');
+          mapView.classList.add('block');
+          setTimeout(() => {
+            mapView.classList.remove('opacity-0');
+            mapView.classList.add('opacity-100');
+          }, 20);
+        }, 200);
+        toggleText.textContent = "Liste Görünümü";
+        toggleIcon.textContent = "📋";
+        resetBtn.style.display = "inline-block";
+        currentView = 'map';
+      }
+    };
+
+    function populateCountryTable() {
+      const tbody = document.getElementById('country-table-body');
+      tbody.innerHTML = '';
+
+      Object.entries(solarDatabase).forEach(([key, country]) => {
+        const tr = document.createElement('tr');
+        tr.className = "hover:bg-slate-800/50 transition-colors group cursor-pointer";
+        tr.onclick = () => selectCountry(key);
+
+        tr.innerHTML = `
+          <td class="py-3 px-3.5">
+            <div class="flex items-center gap-2">
+              <span class="w-7 h-5 rounded bg-slate-800 border border-slate-700 flex items-center justify-center font-bold text-[10px] text-solar-400 font-mono">
+                ${country.code || 'GL'}
+              </span>
+              <div>
+                <span class="font-bold text-white text-xs block">${country.name}</span>
+                <span class="text-[10px] text-slate-400 font-medium">${country.rank}</span>
+              </div>
+            </div>
+          </td>
+          <td class="py-3 px-3 font-semibold text-amber-400">${country.capacity}</td>
+          <td class="py-3 px-3 text-orange-400 font-medium">${country.potential}</td>
+          <td class="py-3 px-3 text-emerald-400 hidden md:table-cell">${country.share}</td>
+          <td class="py-3 px-3 text-violet-400 hidden lg:table-cell">${country.hours}</td>
+          <td class="py-3 px-3 text-slate-300 max-w-[150px] truncate hidden sm:table-cell" title="${country.plant}">${country.plant}</td>
+          <td class="py-3 px-3 text-right">
+            <button class="px-2.5 py-1 rounded-lg bg-solar-500/10 hover:bg-solar-500 text-solar-300 hover:text-slate-950 border border-solar-500/30 text-[11px] font-semibold transition">Seç</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    const faqData = [
+      {
+        q: "1. Güneş panelleri (fotovoltaik / PV) ışığı nasıl elektriğe dönüştürür?",
+        a: "Güneş panelleri yarı iletken silisyum hücrelerden oluşur. Güneş ışığındaki fotonlar hücre yüzeyine çarptığında silisyum atomlarındaki elektronları serbest bırakır (fotovoltaik etki). Bu elektronların belirli bir yönde akmasıyla doğru akım (DC) elektrik üretilir; ardından inverter aracılığıyla evlerde ve şebekede kullanılan alternatif akıma (AC) dönüştürülür."
+      },
+      {
+        q: "2. Güneş panelleri bulutlu veya yağmurlu havalarda elektrik üretir mi?",
+        a: "Evet. Güneş panelleri yalnızca doğrudan güneş ışığını değil, bulutlardan süzülen dağınık (diffüz) ışınımı da elektriğe dönüştürür. Ancak üretim miktarı açık havaya göre bulut yoğunluğuna bağlı olarak %15 ile %60 arasında azalabilir."
+      },
+      {
+        q: "3. Güneş panellerinin ömrü ne kadardır ve geri dönüştürülebilir mi?",
+        a: "Kaliteli bir güneş panelinin ekonomik ve performans ömrü 25-30 yıldır. 25 yıl sonunda dahi üreticiler genellikle başlangıç gücünün en az %80-%85'ini garanti eder. Panellerin alüminyum çerçevesi, camı ve bakır kabloları başta olmak üzere %90'dan fazlası geri dönüştürülebilir."
+      },
+      {
+        q: "4. Gece güneş yokken elektrik ihtiyacı nasıl karşılanır?",
+        a: "Şebeke bağlantılı (on-grid) sistemlerde gece elektrik şebekeden alınır ve gündüz üretilen fazla elektrikle mahsuplaşılır. Şebekeden bağımsız (off-grid) veya hibrit sistemlerde ise gündüz üretilen fazla enerji lityum-iyon veya LiFePO₄ bataryalarda depolanarak gece kullanılır."
+      },
+      {
+        q: "5. Ev tipi çatı GES yatırımı kendini kaç yılda amorti eder?",
+        a: "Bölgenin güneşlenme süresine, elektrik tarifesine ve öz tüketim oranına bağlı olarak ev veya ticari çatı tipi güneş enerjisi sistemleri Türkiye'de genellikle 4 ile 7 yıl arasında yatırım maliyetini geri öder."
+      }
+    ];
+
+    let selectedCountryName = "Turkey";
+    let svg, g, projection, path, zoom;
+
+    function initMap() {
+      const container = document.getElementById('map-container');
+      const width = container.clientWidth || 800;
+      const height = container.clientHeight || 480;
+
+      svg = d3.select("#world-map")
+        .attr("viewBox", `0 0 ${width} ${height}`)
+        .attr("preserveAspectRatio", "xMidYMid meet");
+
+      zoom = d3.zoom()
+        .scaleExtent([1, 8])
+        .on("zoom", (event) => g.attr("transform", event.transform));
+
+      svg.call(zoom);
+      g = svg.append("g");
+
+      projection = d3.geoNaturalEarth1()
+        .scale(width / 5.4)
+        .translate([width / 2, height / 1.85]);
+
+      path = d3.geoPath().projection(projection);
+
+      fetch('https://unpkg.com/world-atlas@2.0.2/countries-110m.json')
+        .then(r => { if (!r.ok) throw new Error("Ağ hatası"); return r.json(); })
+        .then(worldData => {
+          document.getElementById('map-loader').style.display = 'none';
+          const countries = topojson.feature(worldData, worldData.objects.countries).features;
+
+          g.selectAll(".country-path")
+            .data(countries)
+            .enter()
+            .append("path")
+            .attr("class", "country-path")
+            .attr("d", path)
+            .attr("fill", d => getCountryFill(d.properties.name))
+            .attr("stroke", "#334155")
+            .attr("id", d => `country-${normalizeString(d.properties.name)}`)
+            .on("mouseover", handleMouseOver)
+            .on("mousemove", handleMouseMove)
+            .on("mouseout", handleMouseOut)
+            .on("click", (event, d) => selectCountry(d.properties.name));
+
+          highlightCountryPath("Turkey");
+        })
+        .catch(() => {
+          document.getElementById('map-loader').innerHTML = `<div class="text-rose-400 text-sm text-center px-4">Harita yüklenemedi. İnternet bağlantınızı kontrol edin.</div>`;
+        });
+    }
+
+    function getCountryFill(countryName) {
+      const data = solarDatabase[countryName];
+      if (!data) return "#1e293b";
+      const cap = parseFloat(data.capacity);
+      if (cap >= 150) return "#10b981";
+      if (cap >= 50) return "#f59e0b";
+      if (cap >= 15) return "#d97706";
+      return "#334155";
+    }
+
+    function normalizeString(str) {
+      return str ? str.replace(/[^a-zA-Z0-9]/g, "").toLowerCase() : "";
+    }
+
+    const tooltip = document.getElementById('map-tooltip');
+    const tipCountry = document.getElementById('tooltip-country');
+    const tipCap = document.getElementById('tooltip-cap');
+    const tipPot = document.getElementById('tooltip-pot');
+
+    function handleMouseOver(event, d) {
+      const name = d.properties.name;
+      const data = solarDatabase[name];
+      tooltip.style.opacity = '1';
+      if (data) {
+        tipCountry.textContent = `${data.code || ''} ${data.name}`;
+        tipCap.textContent = `Kurulu Güç: ${data.capacity}`;
+        tipPot.textContent = `Ort. Işınım: ${data.potential}`;
+      } else {
+        tipCountry.textContent = name;
+        tipCap.textContent = `Detaylı veri yakında`;
+        tipPot.textContent = `Güneş enerjisi potansiyeli mevcut`;
+      }
+    }
+
+    function handleMouseMove(event) {
+      tooltip.style.left = (event.pageX + 14) + 'px';
+      tooltip.style.top = (event.pageY - 24) + 'px';
+    }
+
+    function handleMouseOut() { tooltip.style.opacity = '0'; }
+
+    function selectCountry(countryName) {
+      selectedCountryName = countryName;
+      highlightCountryPath(countryName);
+      const data = solarDatabase[countryName];
+      if (data) renderDetails(data);
+      else renderFallbackDetails(countryName);
+    }
+
+    function highlightCountryPath(countryName) {
+      d3.selectAll(".country-path").classed("country-selected", false);
+      d3.select(`#country-${normalizeString(countryName)}`).classed("country-selected", true);
+    }
+
+    function renderDetails(data) {
+      document.getElementById('detail-flag').textContent = data.code || "GL";
+      document.getElementById('detail-title').textContent = data.name;
+      document.getElementById('detail-rank').textContent = data.rank;
+      document.getElementById('detail-capacity').textContent = data.capacity;
+      document.getElementById('detail-date').textContent = data.date || '';
+      document.getElementById('detail-potential').textContent = data.potential;
+      document.getElementById('detail-share').textContent = data.share;
+      document.getElementById('detail-hours').textContent = data.hours;
+      document.getElementById('detail-plant').textContent = data.plant;
+      document.getElementById('detail-desc').textContent = data.desc;
+      document.getElementById('detail-source').textContent = data.source;
+    }
+
+    function renderFallbackDetails(countryName) {
+      document.getElementById('detail-flag').textContent = "GL";
+      document.getElementById('detail-title').textContent = countryName;
+      document.getElementById('detail-rank').textContent = "Gelişmekte";
+      document.getElementById('detail-capacity').textContent = "< 5 GW";
+      document.getElementById('detail-date').textContent = '';
+      document.getElementById('detail-potential').textContent = "1.300 - 1.700 kWh/m²";
+      document.getElementById('detail-share').textContent = "< %0.2";
+      document.getElementById('detail-hours').textContent = "2.000+ sa/yıl";
+      document.getElementById('detail-plant').textContent = "Bölgesel çatı ve arazi tipi GES projeleri";
+      document.getElementById('detail-desc').textContent = `${countryName} için güneş enerjisi yatırımları büyüme aşamasında olup temiz enerji dönüşüm stratejileri hazırlanmaktadır.`;
+      document.getElementById('detail-source').textContent = "Global Solar Atlas & IRENA Tahmini";
+    }
+
+    window.selectCountryByName = function(engName) {
+      selectCountry(engName);
+      const node = d3.select(`#country-${normalizeString(engName)}`).node();
+      if (node && path) {
+        const bounds = path.bounds(d3.select(node).datum());
+        const dx = bounds[1][0] - bounds[0][0];
+        const dy = bounds[1][1] - bounds[0][1];
+        const x = (bounds[0][0] + bounds[1][0]) / 2;
+        const y = (bounds[0][1] + bounds[1][1]) / 2;
+        const container = document.getElementById('map-container');
+        const width = container.clientWidth;
+        const height = container.clientHeight;
+        const scale = Math.max(1, Math.min(6, 0.75 / Math.max(dx / width, dy / height)));
+        const translate = [width / 2 - scale * x, height / 2 - scale * y];
+        svg.transition().duration(750).call(zoom.transform, d3.zoomIdentity.translate(translate[0], translate[1]).scale(scale));
+      }
+    };
+
+    window.resetZoom = function() {
+      svg.transition().duration(600).call(zoom.transform, d3.zoomIdentity);
+    };
+
+    document.getElementById('countrySearchInput').addEventListener('input', function(e) {
+      const query = e.target.value.trim().toLowerCase();
+      if (!query) return;
+      if (aliasMap[query]) { selectCountryByName(aliasMap[query]); return; }
+      for (const [alias, standardName] of Object.entries(aliasMap)) {
+        if (alias.startsWith(query)) { selectCountryByName(standardName); break; }
+      }
+    });
+
+    window.downloadReport = function() {
+      const data = solarDatabase[selectedCountryName] || { name: selectedCountryName, capacity: "-", potential: "-" };
+      const reportText = `[Güneş Enerjisi Ülke Raporu - EnergyCrest]\nÜlke: ${data.name}\nKurulu Güç: ${data.capacity}\nOrt. Işınım (GHI): ${data.potential}\nKüresel Payı: ${data.share || '-'}\nKaynak: ${data.source || 'IEA / IRENA'}`;
+      const ta = document.createElement("textarea");
+      ta.value = reportText;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+
+      const toast = document.getElementById('toast');
+      toast.textContent = `${data.name} verileri panoya kopyalandı!`;
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      setTimeout(() => toast.classList.add('translate-y-20', 'opacity-0'), 2500);
+    };
+
+    function renderAccordion() {
+      const listContainer = document.getElementById('faq-accordion-list');
+      listContainer.innerHTML = '';
+      faqData.forEach((item, index) => {
+        const itemEl = document.createElement('div');
+        itemEl.className = 'border border-slate-800 bg-deep-900/70 rounded-2xl overflow-hidden transition-colors hover:border-slate-700';
+        itemEl.innerHTML = `
+          <button type="button" class="w-full px-5 py-4 text-left flex items-center justify-between gap-4 focus:outline-none" onclick="toggleAccordion(${index})">
+            <span class="text-sm sm:text-base font-semibold text-slate-200">${item.q}</span>
+            <div id="faq-icon-${index}" class="w-7 h-7 rounded-lg bg-slate-800 flex items-center justify-center text-solar-400 shrink-0 transition-transform duration-200">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path>
+              </svg>
+            </div>
+          </button>
+          <div id="faq-body-${index}" class="hidden px-5 pb-5 pt-1 text-xs sm:text-sm text-slate-400 leading-relaxed border-t border-slate-800/40">${item.a}</div>
+        `;
+        listContainer.appendChild(itemEl);
+      });
+    }
+
+    window.toggleAccordion = function(index) {
+      const body = document.getElementById(`faq-body-${index}`);
+      const icon = document.getElementById(`faq-icon-${index}`);
+      const isOpen = !body.classList.contains('hidden');
+      body.classList.toggle('hidden', isOpen);
+      icon.classList.toggle('rotate-180', !isOpen);
+    };
+
+    window.onload = function() {
+      initMap();
+      populateCountryTable();
+      renderAccordion();
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,1394 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rüzgâr Türbini Simülasyonu | EnergyCrest</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            deep: {
+              950: '#060a12',
+              900: '#0b1120',
+              850: '#0f172a',
+              800: '#162033'
+            },
+            wind: {
+              400: '#22d3ee',
+              500: '#06b6d4',
+              600: '#0891b2'
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      background: #cbd5e1;
+      border-radius: 999px;
+      outline: none;
+    }
+    html.dark input[type="range"] {
+      background: #1e293b;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #06b6d4;
+      border: 2px solid #060a12;
+      box-shadow: 0 0 10px rgba(6, 182, 212, 0.7);
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+      background: #22d3ee;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #06b6d4;
+      border: 2px solid #060a12;
+      box-shadow: 0 0 10px rgba(6, 182, 212, 0.7);
+      cursor: pointer;
+    }
+
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(203, 213, 225, 0.85);
+      box-shadow: 0 4px 20px -4px rgba(15, 23, 42, 0.06);
+      transition: background-color 0.25s ease, border-color 0.25s ease;
+    }
+    html.dark .glass-panel {
+      background: rgba(11, 17, 32, 0.88);
+      border: 1px solid rgba(51, 65, 85, 0.65);
+      box-shadow: none;
+    }
+
+    @keyframes pulseDanger {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5); }
+      50% { box-shadow: 0 0 22px 4px rgba(239, 68, 68, 0.75); }
+    }
+    .danger-glow {
+      animation: pulseDanger 1.2s infinite;
+      border-color: #ef4444 !important;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #0891b2; }
+    html.dark ::-webkit-scrollbar-track { background: #060a12; }
+    html.dark ::-webkit-scrollbar-thumb { background: #1e293b; }
+    html.dark ::-webkit-scrollbar-thumb:hover { background: #06b6d4; }
+  </style>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+<style>
+    body > header, body > footer { font-family: Inter, sans-serif; }
+    /* Sağ Üst Logo Arkası Işık (Glow) Efekti */
+    .logo-glow-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .logo-glow-wrap::before {
+      content: '';
+      position: absolute;
+      inset: -6px -14px;
+      background: radial-gradient(circle, rgba(165, 243, 252, 0.55) 0%, rgba(56, 189, 248, 0.35) 35%, rgba(14, 165, 233, 0.12) 60%, transparent 78%);
+      filter: blur(12px);
+      pointer-events: none;
+      z-index: 0;
+    }
+    .logo-glow-wrap img {
+      position: relative;
+      z-index: 1;
+      filter: drop-shadow(0 0 10px rgba(165, 243, 252, 0.45));
+    }
+
+</style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-100 text-slate-900 dark:bg-deep-950 dark:text-slate-100 selection:bg-wind-500 selection:text-slate-950">
+
+  <!-- ================= ÜST KONTROL ÇUBUĞU ================= -->
+  <header class="sticky top-0 z-50 border-b border-slate-800/70 bg-[#060a12]/75 backdrop-blur-xl">
+    <div class="w-full px-5 sm:px-8 lg:px-14 h-16 flex items-center justify-between gap-4">
+      <a href="index.html" class="flex items-center gap-3 group shrink-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 via-cyan-500 to-amber-400 flex items-center justify-center text-slate-950 shadow-lg shadow-emerald-500/20 group-hover:scale-105 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+          </svg>
+        </div>
+        <span class="text-base sm:text-lg font-black tracking-tight text-white">EnergyCrest</span>
+      </a>
+
+      <div class="flex items-center gap-3 sm:gap-6 lg:gap-8">
+        <nav class="flex items-center gap-1 sm:gap-5 text-sm font-medium text-slate-300">
+          <!-- Güneş -->
+          <div class="relative group">
+            <button type="button" class="py-2 px-2 sm:px-2.5 rounded-lg hover:text-amber-400 hover:bg-slate-900/80 transition flex items-center gap-1">
+              <span>Güneş</span>
+              <svg class="w-3.5 h-3.5 opacity-70" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div class="invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-all duration-150 absolute left-0 top-full pt-1.5 w-44 z-50">
+              <div class="rounded-xl bg-[#0b1120] border border-slate-700/90 shadow-2xl p-1.5 flex flex-col">
+                <a href="0001.html" class="px-3 py-2 rounded-lg text-xs hover:bg-amber-500/15 hover:text-amber-300 transition">Atlas</a>
+                <a href="0002.html" class="px-3 py-2 rounded-lg text-xs hover:bg-amber-500/15 hover:text-amber-300 transition">Simülasyon</a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Rüzgâr -->
+          <div class="relative group">
+            <button type="button" class="py-2 px-2 sm:px-2.5 rounded-lg hover:text-cyan-400 hover:bg-slate-900/80 transition flex items-center gap-1">
+              <span>Rüzgâr</span>
+              <svg class="w-3.5 h-3.5 opacity-70" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div class="invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-all duration-150 absolute left-0 top-full pt-1.5 w-44 z-50">
+              <div class="rounded-xl bg-[#0b1120] border border-slate-700/90 shadow-2xl p-1.5 flex flex-col">
+                <a href="0003.html" class="px-3 py-2 rounded-lg text-xs hover:bg-cyan-500/15 hover:text-cyan-300 transition">Atlas</a>
+                <a href="0004.html" class="px-3 py-2 rounded-lg text-xs hover:bg-cyan-500/15 hover:text-cyan-300 transition">Simülasyon</a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Hidroelektrik -->
+          <div class="relative group">
+            <button type="button" class="py-2 px-2 sm:px-2.5 rounded-lg hover:text-blue-400 hover:bg-slate-900/80 transition flex items-center gap-1">
+              <span>Hidroelektrik</span>
+              <svg class="w-3.5 h-3.5 opacity-70" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div class="invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-all duration-150 absolute left-0 top-full pt-1.5 w-44 z-50">
+              <div class="rounded-xl bg-[#0b1120] border border-slate-700/90 shadow-2xl p-1.5 flex flex-col">
+                <a href="0005.html" class="px-3 py-2 rounded-lg text-xs hover:bg-blue-500/15 hover:text-blue-300 transition">Atlas</a>
+                <a href="0006.html" class="px-3 py-2 rounded-lg text-xs hover:bg-blue-500/15 hover:text-blue-300 transition">Simülasyon</a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Nükleer -->
+          <div class="relative group">
+            <button type="button" class="py-2 px-2 sm:px-2.5 rounded-lg hover:text-purple-400 hover:bg-slate-900/80 transition flex items-center gap-1">
+              <span>Nükleer</span>
+              <svg class="w-3.5 h-3.5 opacity-70" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div class="invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-all duration-150 absolute right-0 top-full pt-1.5 w-44 z-50">
+              <div class="rounded-xl bg-[#0b1120] border border-slate-700/90 shadow-2xl p-1.5 flex flex-col">
+                <a href="0007.html" class="px-3 py-2 rounded-lg text-xs hover:bg-purple-500/15 hover:text-purple-300 transition">Atlas</a>
+                <a href="0008.html" class="px-3 py-2 rounded-lg text-xs hover:bg-purple-500/15 hover:text-purple-300 transition">Simülasyon</a>
+              </div>
+            </div>
+          </div>
+        </nav>
+
+        <!-- SAĞ ÜST LOGO ALANI -->
+        <div class="logo-glow-wrap shrink-0 pl-2 sm:pl-4">
+          <img src="logo.png" alt="Logo" class="h-10 sm:h-12 w-auto object-contain select-none" />
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= ANA ÇALIŞMA ALANI ================= -->
+  <main class="flex-grow max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
+    <div class="flex justify-end"><button onclick="resetSimulation()" class="px-3 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-xs font-semibold text-cyan-700 dark:text-cyan-300 transition">
+          ⟲ Sıfırla
+        </button></div>
+
+    <!-- ÜST GRID: SOL SİMÜLASYON SAHNESİ (7 Sütun) + SAĞ KONTROL KOKPİTİ (5 Sütun) -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+
+      <!-- SOL: 2D CANVAS SİMÜLASYON SAHNESİ & TELEMETRİ -->
+      <div class="xl:col-span-7 flex flex-col gap-4">
+        
+        <div id="canvasWrapper" class="relative rounded-3xl overflow-hidden border border-slate-300 dark:border-slate-800 bg-sky-100 dark:bg-deep-900 shadow-xl dark:shadow-2xl flex-grow min-h-[380px] sm:min-h-[450px]">
+          <canvas id="simCanvas" class="w-full h-full block"></canvas>
+
+          <!-- Sol Üst HUD -->
+          <div class="absolute top-4 left-4 flex flex-col gap-2 pointer-events-none">
+            <div id="statusBadge" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/20 backdrop-blur-md border border-emerald-500/40 text-emerald-300 text-xs font-bold shadow-lg">
+              <span id="statusDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span id="statusText">OPTİMAL ÜRETİM MODU</span>
+            </div>
+
+            <div class="px-3 py-2 rounded-xl bg-deep-950/80 backdrop-blur-md border border-slate-800/90 text-[11px] font-mono space-y-0.5 text-slate-300">
+              <div>Yüzey Rüzgarı (10m): <span id="hudSurfaceWind" class="text-white font-bold">11.0 m/s</span></div>
+              <div>Hub Rüzgarı (<span id="hudHubHeight">100</span>m): <span id="hudHubWind" class="text-cyan-400 font-bold">14.2 m/s</span></div>
+              <div>Hava Yoğunluğu (ρ): <span id="hudAirDensity" class="text-emerald-400 font-bold">1.225 kg/m³</span></div>
+            </div>
+          </div>
+
+          <!-- Sağ Üst HUD -->
+          <div class="absolute top-4 right-4 flex flex-wrap justify-end gap-2">
+            <button onclick="triggerStormTest()" class="px-3 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 backdrop-blur-md border border-rose-500/50 text-rose-200 text-xs font-bold transition shadow-lg flex items-center gap-1.5">
+              <span>⛈️</span>
+              <span>Ani Fırtına Testi (30 m/s)</span>
+            </button>
+            <button onclick="applyOptimalPreset()" class="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 backdrop-blur-md border border-emerald-500/50 text-emerald-200 text-xs font-bold transition shadow-lg flex items-center gap-1.5">
+              <span>⚡</span>
+              <span>Optimum Ayar</span>
+            </button>
+          </div>
+
+          <!-- Alt Uyarı Bandı -->
+          <div id="alertBanner" class="hidden absolute bottom-4 left-4 right-4 px-4 py-3 rounded-2xl bg-rose-950/90 backdrop-blur-md border border-rose-500 text-rose-100 text-xs sm:text-sm font-semibold flex items-center justify-between gap-3 shadow-2xl">
+            <div class="flex items-center gap-2.5">
+              <span class="text-xl">⚠️</span>
+              <span id="alertMessage">TEHLİKELİ RÜZGAR HIZI! Türbin aşırı yükleniyor. Kanat açısını (Pitch) 25° üzerine çıkarın veya Otomatik Freni devreye alın!</span>
+            </div>
+            <button onclick="engageEmergencyBrake()" class="shrink-0 px-3 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-slate-950 font-extrabold text-xs transition">
+              Acil Fren (Pitch 35°)
+            </button>
+          </div>
+        </div>
+
+        <!-- Alt Telemetri Kartları -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="glass-panel rounded-2xl p-3.5">
+            <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">ANLIK GÜÇ ÇIKTISI</div>
+            <div class="mt-1 flex items-baseline gap-1.5">
+              <span id="telPower" class="text-2xl sm:text-3xl font-black font-mono text-cyan-600 dark:text-cyan-400">4.82</span>
+              <span class="text-xs font-bold text-slate-500 dark:text-slate-400">MW</span>
+            </div>
+            <div class="mt-1 text-[11px] text-slate-500 font-mono">Kapasite: <span id="telLoadPct" class="text-slate-800 dark:text-slate-300">%78</span></div>
+          </div>
+
+          <div class="glass-panel rounded-2xl p-3.5">
+            <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">GÜÇ KATSAYISI (Cp)</div>
+            <div class="mt-1 flex items-baseline gap-1.5">
+              <span id="telCp" class="text-2xl sm:text-3xl font-black font-mono text-emerald-600 dark:text-emerald-400">46.8</span>
+              <span class="text-xs font-bold text-slate-500 dark:text-slate-400">%</span>
+            </div>
+            <div class="mt-1 text-[11px] text-slate-500 font-mono">Betz Limiti: <span class="text-amber-600 dark:text-amber-400">%59.3</span></div>
+          </div>
+
+          <div class="glass-panel rounded-2xl p-3.5">
+            <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">ROTOR DEVRİ (RPM)</div>
+            <div class="mt-1 flex items-baseline gap-1.5">
+              <span id="telRpm" class="text-2xl sm:text-3xl font-black font-mono text-amber-600 dark:text-amber-400">14.2</span>
+              <span class="text-xs font-bold text-slate-500 dark:text-slate-400">dev/dk</span>
+            </div>
+            <div class="mt-1 text-[11px] text-slate-500 font-mono">TSR (λ): <span id="telTsr" class="text-slate-800 dark:text-slate-300">7.1</span></div>
+          </div>
+
+          <div class="glass-panel rounded-2xl p-3.5">
+            <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">KANAT UCU HIZI</div>
+            <div class="mt-1 flex items-baseline gap-1.5">
+              <span id="telTipSpeed" class="text-2xl sm:text-3xl font-black font-mono text-violet-600 dark:text-violet-400">268</span>
+              <span class="text-xs font-bold text-slate-500 dark:text-slate-400">km/s</span>
+            </div>
+            <div class="mt-1 text-[11px] text-slate-500 font-mono">Akustik: <span id="telNoise" class="text-slate-800 dark:text-slate-300">42 dB</span></div>
+          </div>
+        </div>
+
+        <!-- Gerçek Hayat Etki Çubuğu -->
+        <div class="glass-panel rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-4 text-xs">
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-base">🏘️</span>
+            <div>
+              <span class="text-slate-500 dark:text-slate-400 block text-[11px]">Beslenen Hane Sayısı</span>
+              <span id="impactHomes" class="font-mono font-bold text-slate-900 dark:text-white text-sm">11.560 Hane</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-base">🌱</span>
+            <div>
+              <span class="text-slate-500 dark:text-slate-400 block text-[11px]">Önlenen Karbon (CO₂)</span>
+              <span id="impactCo2" class="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-sm">2.310 kg/saat</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-base">💰</span>
+            <div>
+              <span class="text-slate-500 dark:text-slate-400 block text-[11px]">Saatlik Enerji Değeri</span>
+              <span id="impactRevenue" class="font-mono font-bold text-amber-600 dark:text-amber-400 text-sm">$385 / saat</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SAĞ: MÜHENDİSLİK KONTROL KOKPİTİ (5 Sütun) -->
+      <div class="xl:col-span-5 glass-panel rounded-3xl p-5 sm:p-6 flex flex-col justify-between gap-5 shadow-xl dark:shadow-2xl">
+        <div>
+          <div class="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
+            <div>
+              <span class="text-[11px] font-mono font-bold uppercase tracking-wider text-cyan-600 dark:text-cyan-400">PARAMETRE KONTROLÜ</span>
+              <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">Türbin & Atmosfer Ayarları</h2>
+            </div>
+            <span id="turbineClassBadge" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-[11px] font-mono text-slate-700 dark:text-slate-300">
+              IEC Sınıf II
+            </span>
+          </div>
+
+          <div class="space-y-5 mt-5">
+            <!-- 1. Kurulum Ortamı -->
+            <div>
+              <label class="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-between mb-2">
+                <span>🌍 Kurulum Ortamı</span>
+                <span id="envInfoLabel" class="text-[11px] font-mono text-cyan-600 dark:text-cyan-400">Kara (Onshore) • Düşük Türbülans</span>
+              </label>
+              <div class="grid grid-cols-2 gap-2.5">
+                <button id="btnOnshore" onclick="setEnvironment('onshore')" class="py-2.5 px-3 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-2 bg-cyan-500/20 border-cyan-500 dark:border-cyan-400 text-slate-900 dark:text-white shadow-sm">
+                  <span>🏔️</span>
+                  <span>Kara (Onshore)</span>
+                </button>
+                <button id="btnOffshore" onclick="setEnvironment('offshore')" class="py-2.5 px-3 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-2 bg-slate-100 dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+                  <span>🌊</span>
+                  <span>Deniz Üstü (Offshore)</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- 2. Kanat Sayısı Seçici -->
+            <div>
+              <label class="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-between mb-2">
+                <span>⚙️ Rotor Kanat Sayısı</span>
+                <span id="bladeAeroNote" class="text-[11px] font-mono text-emerald-600 dark:text-emerald-400">3 Kanat: Aerodinamik Optimum</span>
+              </label>
+              <div class="grid grid-cols-4 gap-2">
+                <button onclick="setBladeCount(2)" data-blades="2" class="blade-btn py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300 font-mono font-bold text-xs hover:border-cyan-500 dark:hover:border-cyan-400 transition">2 Kanat</button>
+                <button onclick="setBladeCount(3)" data-blades="3" class="blade-btn py-2 rounded-xl border border-cyan-500 dark:border-cyan-400 bg-cyan-500/20 text-slate-900 dark:text-white font-mono font-bold text-xs transition">3 Kanat</button>
+                <button onclick="setBladeCount(4)" data-blades="4" class="blade-btn py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300 font-mono font-bold text-xs hover:border-cyan-500 dark:hover:border-cyan-400 transition">4 Kanat</button>
+                <button onclick="setBladeCount(5)" data-blades="5" class="blade-btn py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300 font-mono font-bold text-xs hover:border-cyan-500 dark:hover:border-cyan-400 transition">5 Kanat</button>
+              </div>
+            </div>
+
+            <!-- 3. Rüzgar Hızı Slider -->
+            <div>
+              <div class="flex justify-between items-center text-xs mb-1.5">
+                <label for="windSpeedSlider" class="font-semibold text-slate-700 dark:text-slate-300">💨 Referans Rüzgar Hızı (10m)</label>
+                <span class="font-mono font-bold text-cyan-600 dark:text-cyan-400 text-sm"><span id="windSpeedVal">11.0</span> m/s <span class="text-[11px] text-slate-500">(<span id="windKmhVal">39.6</span> km/s)</span></span>
+              </div>
+              <input type="range" id="windSpeedSlider" min="0" max="35" step="0.5" value="11" oninput="updateFromUI()" />
+              <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-1">
+                <span>0 m/s (Durgun)</span>
+                <span class="text-emerald-600 dark:text-emerald-500">3 m/s (Cut-in)</span>
+                <span class="text-amber-600 dark:text-amber-500">25 m/s (Cut-out)</span>
+                <span class="text-rose-600 dark:text-rose-500">35 m/s</span>
+              </div>
+            </div>
+
+            <!-- 4. Kanat Uzunluğu -->
+            <div>
+              <div class="flex justify-between items-center text-xs mb-1.5">
+                <label for="bladeLengthSlider" class="font-semibold text-slate-700 dark:text-slate-300">📏 Kanat Uzunluğu (Rotor Yarıçapı R)</label>
+                <span class="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-sm"><span id="bladeLengthVal">65</span> m <span class="text-[11px] text-slate-500">(Alan: <span id="sweptAreaVal">13.273</span> m²)</span></span>
+              </div>
+              <input type="range" id="bladeLengthSlider" min="30" max="120" step="1" value="65" oninput="updateFromUI()" />
+              <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-1">
+                <span>30m (Küçük)</span>
+                <span>75m (Standart)</span>
+                <span>120m (Dev Offshore)</span>
+              </div>
+            </div>
+
+            <!-- 5. Kule Yüksekliği -->
+            <div>
+              <div class="flex justify-between items-center text-xs mb-1.5">
+                <label for="towerHeightSlider" class="font-semibold text-slate-700 dark:text-slate-300">🏗️ Kule Yüksekliği (Hub Height)</label>
+                <span class="font-mono font-bold text-amber-600 dark:text-amber-400 text-sm"><span id="towerHeightVal">100</span> m <span class="text-[11px] text-slate-500">(+<span id="shearGainVal">29</span>% Hız Artışı)</span></span>
+              </div>
+              <input type="range" id="towerHeightSlider" min="60" max="180" step="5" value="100" oninput="updateFromUI()" />
+              <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-1">
+                <span>60m</span>
+                <span>120m</span>
+                <span>180m (Yüksek İrtifa)</span>
+              </div>
+            </div>
+
+            <!-- 6. Kanat Açısı -->
+            <div>
+              <div class="flex justify-between items-center text-xs mb-1.5">
+                <label for="pitchSlider" class="font-semibold text-slate-700 dark:text-slate-300">📐 Kanat Hücum Açısı (Pitch Control)</label>
+                <span class="font-mono font-bold text-violet-600 dark:text-violet-400 text-sm"><span id="pitchVal">4</span>° <span id="pitchStatusText" class="text-[11px] text-slate-500 dark:text-slate-400">(Optimal Kaldırma)</span></span>
+              </div>
+              <input type="range" id="pitchSlider" min="0" max="45" step="1" value="4" oninput="updateFromUI()" />
+              <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-1">
+                <span>0° (Maks. Tutunma)</span>
+                <span>15° (Güç Sınırlama)</span>
+                <span>35°+ (Fırtına Freni)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Fizik Formülü Bilgi Kutusu -->
+        <div class="p-3.5 rounded-2xl bg-slate-100/90 dark:bg-deep-950/90 border border-slate-200 dark:border-slate-800/90 flex items-center justify-between gap-3">
+          <div>
+            <span class="text-[10px] font-mono uppercase text-slate-500 block">AERODİNAMİK GÜÇ DENKLEMİ</span>
+            <code class="text-xs font-mono text-cyan-700 dark:text-cyan-300 font-bold">P = ½ · ρ · A · v³ · Cp(λ, β)</code>
+          </div>
+          <div class="text-right text-[11px] text-slate-600 dark:text-slate-400 font-mono">
+            <div>Süpürme Çapı: <span id="rotorDiameterVal" class="text-slate-900 dark:text-white font-bold">130 m</span></div>
+            <div>Maks. Teorik: <span id="theoreticalMaxVal" class="text-amber-600 dark:text-amber-400 font-bold">6.18 MW</span></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ALT BÖLÜM: CANLI GÜÇ EĞRİSİ GRAFİĞİ (TAM GENİŞLİK) -->
+    <div class="glass-panel rounded-3xl p-5 sm:p-6 flex flex-col justify-between">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <span class="text-[11px] font-mono font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">SCADA TELEMETRİ ANALİZİ</span>
+          <h3 class="text-lg font-extrabold text-slate-900 dark:text-white">Canlı Türbin Güç Eğrisi (Power Curve)</h3>
+        </div>
+        <div class="flex items-center gap-3 text-[11px] font-mono">
+          <span class="flex items-center gap-1.5 text-cyan-600 dark:text-cyan-400"><span class="w-2.5 h-2.5 rounded-full bg-cyan-500 dark:bg-cyan-400"></span>Teorik Eğri</span>
+          <span class="flex items-center gap-1.5 text-amber-600 dark:text-amber-400"><span class="w-2.5 h-2.5 rounded-full bg-amber-500 dark:bg-amber-400"></span>Anlık Nokta</span>
+        </div>
+      </div>
+
+      <div class="relative w-full h-[250px] sm:h-[280px]">
+        <canvas id="powerCurveChart"></canvas>
+      </div>
+
+      <div class="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+        <span>Cut-in: <strong class="text-emerald-600 dark:text-emerald-400">3.0 m/s</strong></span>
+        <span>Nominal Güç Bölgesi: <strong class="text-cyan-600 dark:text-cyan-400">12 - 25 m/s</strong></span>
+        <span>Cut-out (Fren): <strong class="text-rose-600 dark:text-rose-400">&gt; 25.0 m/s</strong></span>
+      </div>
+    </div>
+
+  </main>
+
+  <footer class="relative z-10 border-t border-slate-800/80 bg-[#060a12]/90 backdrop-blur-md py-8 text-center text-xs text-slate-500">
+    <div class="w-full px-5 sm:px-8 lg:px-14 flex items-center justify-center">
+      <div class="font-semibold text-slate-300">
+        EnergyCrest &copy; 2026
+      </div>
+    </div>
+  </footer>
+
+  <!-- Bildirim Toast -->
+  <div id="toast" class="fixed bottom-6 right-6 z-50 bg-emerald-500 text-slate-950 px-4 py-3 rounded-2xl font-bold text-xs sm:text-sm shadow-2xl transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none flex items-center gap-2">
+    <span>⚡</span>
+    <span id="toastText">Bilgi</span>
+  </div>
+
+  <!-- ================= FİZİK MOTORU, CANVAS & CHART SCRIPT ================= -->
+  <script>
+    // ---------------------------------------------------------
+    // 1. SİMÜLASYON DURUM DEĞİŞKENLERİ (STATE)
+    // ---------------------------------------------------------
+    const state = {
+      environment: 'onshore', // 'onshore' | 'offshore'
+      blades: 3,              // 2, 3, 4, 5
+      windSpeed10m: 11.0,     // m/s (0 - 35)
+      bladeLength: 65,        // metre (30 - 120)
+      towerHeight: 100,       // metre (60 - 180)
+      pitch: 4,               // derece (0 - 45)
+      rotorAngle: 0,          // radyan
+      omega: 0,               // açısal hız (rad/s)
+      vibration: 0,           // tehlike titreşimi
+      audioEnabled: false,
+      theme: 'dark',          // 'dark' | 'light'
+      telemetry: {
+        hubWind: 14.2,
+        airDensity: 1.225,
+        sweptArea: 13273,
+        cp: 0.468,
+        powerMW: 4.82,
+        theoreticalMW: 6.18,
+        rpm: 14.2,
+        tsr: 7.1,
+        tipSpeedKmh: 268,
+        noiseDb: 42,
+        status: 'optimal',
+        shearPct: 29
+      }
+    };
+
+    // ---------------------------------------------------------
+    // 2. GERÇEKÇİ AERODİNAMİK FİZİK MOTORU
+    // ---------------------------------------------------------
+    function calculatePhysics() {
+      const airDensity = state.environment === 'offshore' ? 1.245 : 1.215;
+
+      // Hellmann Rüzgar Kayması (Wind Shear): v_hub = v_10 * (h / 10)^alpha
+      const alpha = state.environment === 'offshore' ? 0.11 : 0.16;
+      const shearMultiplier = Math.pow(state.towerHeight / 10, alpha);
+      const hubWind = state.windSpeed10m * shearMultiplier;
+
+      // Süpürme Alanı A = pi * R^2
+      const sweptArea = Math.PI * Math.pow(state.bladeLength, 2);
+
+      // Kanat sayısına bağlı TSR (Tip Speed Ratio) ve Cp verimliliği
+      const bladeEfficiencyMap = {
+        2: { baseCp: 0.435, optTsr: 8.8 },
+        3: { baseCp: 0.485, optTsr: 7.2 },
+        4: { baseCp: 0.465, optTsr: 6.1 },
+        5: { baseCp: 0.440, optTsr: 5.3 }
+      };
+      const bladeProps = bladeEfficiencyMap[state.blades];
+
+      // Pitch (Hücum Açısı) Etkisi
+      const pitchDiff = Math.abs(state.pitch - 4);
+      let pitchFactor = Math.exp(-Math.pow(pitchDiff / 14, 2));
+      if (state.pitch >= 32) {
+        pitchFactor = Math.max(0, 1 - (state.pitch - 25) / 15);
+      }
+
+      const cp = Math.min(0.593, bladeProps.baseCp * pitchFactor);
+
+      // Cut-in (3.0 m/s) ve Cut-out / Aşırı Rüzgar Kontrolü
+      let powerWatts = 0;
+      let effectiveTsr = 0;
+      let status = 'optimal';
+
+      if (hubWind < 3.0) {
+        powerWatts = 0;
+        effectiveTsr = 0;
+        status = 'idle';
+      } else if (state.pitch >= 33) {
+        powerWatts = 0;
+        effectiveTsr = 0.2;
+        status = 'braked';
+      } else {
+        const rawPower = 0.5 * airDensity * sweptArea * Math.pow(hubWind, 3) * cp;
+        const generatorMaxWatts = Math.PI * Math.pow(state.bladeLength, 2) * 580;
+
+        if (hubWind > 25.0 && state.pitch < 22) {
+          powerWatts = Math.min(rawPower, generatorMaxWatts * 1.35);
+          effectiveTsr = bladeProps.optTsr * 1.28;
+          status = 'danger';
+        } else if (hubWind > 25.0 && state.pitch >= 22) {
+          powerWatts = generatorMaxWatts * (1 - (state.pitch - 22) * 0.04);
+          effectiveTsr = bladeProps.optTsr * 0.65;
+          status = 'high';
+        } else {
+          powerWatts = Math.min(rawPower, generatorMaxWatts);
+          effectiveTsr = bladeProps.optTsr * (0.4 + 0.6 * pitchFactor);
+          status = cp >= 0.44 ? 'optimal' : 'high';
+        }
+      }
+
+      const powerMW = Math.max(0, powerWatts / 1e6);
+      const theoreticalMW = (0.5 * airDensity * sweptArea * Math.pow(hubWind, 3) * 0.593) / 1e6;
+
+      // Açısal Hız (omega) ve RPM
+      const omega = hubWind >= 3.0 ? (effectiveTsr * hubWind) / state.bladeLength : 0;
+      const rpm = (omega * 60) / (2 * Math.PI);
+
+      // Kanat Ucu Hızı (km/s) ve Akustik Gürültü (dB)
+      const tipSpeedMs = omega * state.bladeLength;
+      const tipSpeedKmh = tipSpeedMs * 3.6;
+      const noiseDb = tipSpeedMs > 5 ? Math.round(32 + 18 * Math.log10(tipSpeedMs / 25)) : 28;
+
+      state.omega = omega;
+      state.telemetry = {
+        hubWind,
+        airDensity,
+        sweptArea,
+        cp,
+        powerMW,
+        theoreticalMW,
+        rpm,
+        tsr: effectiveTsr,
+        tipSpeedKmh,
+        noiseDb,
+        status,
+        shearPct: Math.round((shearMultiplier - 1) * 100)
+      };
+
+      updateTelemetryUI();
+      updateAudioEngine();
+    }
+
+    // ---------------------------------------------------------
+    // 3. ARAYÜZ & TELEMETRİ GÜNCELLEME
+    // ---------------------------------------------------------
+    function updateTelemetryUI() {
+      const t = state.telemetry;
+
+      document.getElementById('windSpeedVal').textContent = state.windSpeed10m.toFixed(1);
+      document.getElementById('windKmhVal').textContent = (state.windSpeed10m * 3.6).toFixed(1);
+      document.getElementById('bladeLengthVal').textContent = state.bladeLength;
+      document.getElementById('sweptAreaVal').textContent = Math.round(t.sweptArea).toLocaleString('tr-TR');
+      document.getElementById('towerHeightVal').textContent = state.towerHeight;
+      document.getElementById('shearGainVal').textContent = t.shearPct;
+      document.getElementById('pitchVal').textContent = state.pitch;
+      document.getElementById('rotorDiameterVal').textContent = (state.bladeLength * 2) + ' m';
+      document.getElementById('theoreticalMaxVal').textContent = t.theoreticalMW.toFixed(2) + ' MW';
+
+      let pitchDesc = "(Optimal Kaldırma)";
+      if (state.pitch === 0) pitchDesc = "(Maksimum Tutunma)";
+      else if (state.pitch > 10 && state.pitch < 25) pitchDesc = "(Güç Regülasyonu)";
+      else if (state.pitch >= 25 && state.pitch < 33) pitchDesc = "(Yüksek Rüzgar Freni)";
+      else if (state.pitch >= 33) pitchDesc = "(Tam Bayrak / Kilitli)";
+      document.getElementById('pitchStatusText').textContent = pitchDesc;
+
+      document.getElementById('hudSurfaceWind').textContent = state.windSpeed10m.toFixed(1) + ' m/s';
+      document.getElementById('hudHubHeight').textContent = state.towerHeight;
+      document.getElementById('hudHubWind').textContent = t.hubWind.toFixed(1) + ' m/s';
+      document.getElementById('hudAirDensity').textContent = t.airDensity.toFixed(3) + ' kg/m³';
+
+      document.getElementById('telPower').textContent = t.powerMW.toFixed(2);
+      const maxGenMW = (Math.PI * Math.pow(state.bladeLength, 2) * 580) / 1e6;
+      const loadPct = Math.min(100, Math.round((t.powerMW / maxGenMW) * 100));
+      document.getElementById('telLoadPct').textContent = '%' + loadPct;
+
+      document.getElementById('telCp').textContent = (t.cp * 100).toFixed(1);
+      document.getElementById('telRpm').textContent = t.rpm.toFixed(1);
+      document.getElementById('telTsr').textContent = t.tsr.toFixed(1);
+      document.getElementById('telTipSpeed').textContent = Math.round(t.tipSpeedKmh);
+      document.getElementById('telNoise').textContent = t.noiseDb + ' dB';
+
+      const homes = Math.round(t.powerMW * 2400);
+      const co2Kg = Math.round(t.powerMW * 480);
+      const revUsd = Math.round(t.powerMW * 80);
+
+      document.getElementById('impactHomes').textContent = homes.toLocaleString('tr-TR') + ' Hane';
+      document.getElementById('impactCo2').textContent = co2Kg.toLocaleString('tr-TR') + ' kg/saat';
+      document.getElementById('impactRevenue').textContent = '$' + revUsd.toLocaleString('tr-TR') + ' / saat';
+
+      const badge = document.getElementById('statusBadge');
+      const dot = document.getElementById('statusDot');
+      const statusText = document.getElementById('statusText');
+      const alertBanner = document.getElementById('alertBanner');
+      const canvasWrapper = document.getElementById('canvasWrapper');
+
+      canvasWrapper.classList.remove('danger-glow');
+      alertBanner.classList.add('hidden');
+
+      if (t.status === 'idle') {
+        badge.className = "inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-800/90 backdrop-blur-md border border-slate-700 text-slate-300 text-xs font-bold";
+        dot.className = "w-2.5 h-2.5 rounded-full bg-slate-400";
+        statusText.textContent = "BEKLEME MODU (< 3.0 m/s)";
+      } else if (t.status === 'braked') {
+        badge.className = "inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-500/20 backdrop-blur-md border border-amber-500/40 text-amber-300 text-xs font-bold";
+        dot.className = "w-2.5 h-2.5 rounded-full bg-amber-400";
+        statusText.textContent = "GÜVENLİ FREN MODU (PITCH KİLİTLİ)";
+      } else if (t.status === 'danger') {
+        badge.className = "inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-rose-500/25 backdrop-blur-md border border-rose-500 text-rose-200 text-xs font-bold";
+        dot.className = "w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping";
+        statusText.textContent = "KRİTİK AŞIRI HIZ TEHLİKESİ!";
+        alertBanner.classList.remove('hidden');
+        canvasWrapper.classList.add('danger-glow');
+      } else if (t.status === 'high') {
+        badge.className = "inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-cyan-500/20 backdrop-blur-md border border-cyan-500/40 text-cyan-300 text-xs font-bold";
+        dot.className = "w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse";
+        statusText.textContent = "AKTİF ÜRETİM (REGÜLE EDİLMİŞ)";
+      } else {
+        badge.className = "inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/20 backdrop-blur-md border border-emerald-500/40 text-emerald-300 text-xs font-bold";
+        dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse";
+        statusText.textContent = "OPTİMAL AERODİNAMİK ÜRETİM";
+      }
+
+      updateChartPoint();
+    }
+
+    // ---------------------------------------------------------
+    // 4. BİLDİRİM TOAST FONKSİYONU
+    // ---------------------------------------------------------
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastText').textContent = msg;
+      toast.classList.remove('translate-y-24', 'opacity-0');
+      setTimeout(() => {
+        toast.classList.add('translate-y-24', 'opacity-0');
+      }, 3200);
+    }
+
+    // ---------------------------------------------------------
+    // 5. KULLANICI KONTROL FONKSİYONLARI
+    // ---------------------------------------------------------
+    function toggleTheme() {
+      const htmlEl = document.documentElement;
+      const icon = document.getElementById('themeIcon');
+      const label = document.getElementById('themeLabel');
+
+      if (state.theme === 'dark') {
+        state.theme = 'light';
+        htmlEl.classList.remove('dark');
+        icon.textContent = '🌙';
+        label.textContent = 'Gece Modu';
+      } else {
+        state.theme = 'dark';
+        htmlEl.classList.add('dark');
+        icon.textContent = '☀️';
+        label.textContent = 'Gündüz Modu';
+      }
+      updateChartTheme();
+    }
+
+    function updateFromUI() {
+      state.windSpeed10m = parseFloat(document.getElementById('windSpeedSlider').value);
+      state.bladeLength = parseInt(document.getElementById('bladeLengthSlider').value, 10);
+      state.towerHeight = parseInt(document.getElementById('towerHeightSlider').value, 10);
+      state.pitch = parseInt(document.getElementById('pitchSlider').value, 10);
+      calculatePhysics();
+      rebuildPowerCurveData();
+    }
+
+    function setEnvironment(env) {
+      state.environment = env;
+      const btnOn = document.getElementById('btnOnshore');
+      const btnOff = document.getElementById('btnOffshore');
+      const label = document.getElementById('envInfoLabel');
+      const classBadge = document.getElementById('turbineClassBadge');
+
+      const activeClass = "py-2.5 px-3 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-2 bg-cyan-500/20 border-cyan-500 dark:border-cyan-400 text-slate-900 dark:text-white shadow-sm";
+      const inactiveClass = "py-2.5 px-3 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-2 bg-slate-100 dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white";
+
+      if (env === 'onshore') {
+        btnOn.className = activeClass;
+        btnOff.className = inactiveClass;
+        label.textContent = "Kara (Onshore) • Yüksek Rüzgar Kayması";
+        classBadge.textContent = "IEC Sınıf II";
+      } else {
+        btnOff.className = activeClass;
+        btnOn.className = inactiveClass;
+        label.textContent = "Deniz Üstü (Offshore) • Yoğun ve Kararlı Hava";
+        classBadge.textContent = "IEC Sınıf I-B";
+      }
+      calculatePhysics();
+      rebuildPowerCurveData();
+    }
+
+    function setBladeCount(count) {
+      state.blades = count;
+      document.querySelectorAll('.blade-btn').forEach(btn => {
+        const b = parseInt(btn.getAttribute('data-blades'), 10);
+        if (b === count) {
+          btn.className = "blade-btn py-2 rounded-xl border border-cyan-500 dark:border-cyan-400 bg-cyan-500/20 text-slate-900 dark:text-white font-mono font-bold text-xs transition";
+        } else {
+          btn.className = "blade-btn py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300 font-mono font-bold text-xs hover:border-cyan-500 dark:hover:border-cyan-400 transition";
+        }
+      });
+
+      const notes = {
+        2: "2 Kanat: Çok Yüksek Devir • Yüksek Gürültü",
+        3: "3 Kanat: Aerodinamik Optimum • Düşük Titreşim",
+        4: "4 Kanat: Yüksek Tork • Artan Malzeme Maliyeti",
+        5: "5 Kanat: Düşük Hızda Başlangıç • Yüksek Sürükleme"
+      };
+      document.getElementById('bladeAeroNote').textContent = notes[count];
+      calculatePhysics();
+      rebuildPowerCurveData();
+    }
+
+    function triggerStormTest() {
+      document.getElementById('windSpeedSlider').value = 30;
+      document.getElementById('pitchSlider').value = 4;
+      updateFromUI();
+      showToast("⛈️ 30 m/s fırtına başladı! Pitch açısını artırarak türbini koruyun.");
+    }
+
+    function engageEmergencyBrake() {
+      document.getElementById('pitchSlider').value = 36;
+      updateFromUI();
+      showToast("🛡️ Acil fren devreye alındı! Kanatlar rüzgara paralel konuma getirildi.");
+    }
+
+    function applyOptimalPreset() {
+      setEnvironment('onshore');
+      setBladeCount(3);
+      document.getElementById('windSpeedSlider').value = 11.5;
+      document.getElementById('bladeLengthSlider').value = 72;
+      document.getElementById('towerHeightSlider').value = 120;
+      document.getElementById('pitchSlider').value = 4;
+      updateFromUI();
+    }
+
+    function resetSimulation() {
+      setEnvironment('onshore');
+      setBladeCount(3);
+      document.getElementById('windSpeedSlider').value = 11;
+      document.getElementById('bladeLengthSlider').value = 65;
+      document.getElementById('towerHeightSlider').value = 100;
+      document.getElementById('pitchSlider').value = 4;
+      updateFromUI();
+    }
+
+    // ---------------------------------------------------------
+    // 6. WEB AUDIO API RÜZGAR & UYARI SES SENTEZLEYİCİ
+    // ---------------------------------------------------------
+    let audioCtx = null;
+    let windGain = null;
+    let windFilter = null;
+    let lastAlarmTime = 0;
+
+    function toggleAudio() {
+      state.audioEnabled = !state.audioEnabled;
+      const icon = document.getElementById('audioIcon');
+      const label = document.getElementById('audioLabel');
+
+      if (state.audioEnabled) {
+        if (!audioCtx) initAudioContext();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        icon.textContent = '🔊';
+        label.textContent = 'Ses Açık';
+        updateAudioEngine();
+      } else {
+        icon.textContent = '🔇';
+        label.textContent = 'Ses Kapalı';
+        if (windGain && audioCtx) {
+          windGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.1);
+        }
+      }
+    }
+
+    function initAudioContext() {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioContext();
+
+      const bufferSize = 2 * audioCtx.sampleRate;
+      const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const output = noiseBuffer.getChannelData(0);
+      let lastOut = 0.0;
+      for (let i = 0; i < bufferSize; i++) {
+        const white = Math.random() * 2 - 1;
+        output[i] = (lastOut + (0.02 * white)) / 1.02;
+        lastOut = output[i];
+        output[i] *= 3.5;
+      }
+
+      const whiteNoise = audioCtx.createBufferSource();
+      whiteNoise.buffer = noiseBuffer;
+      whiteNoise.loop = true;
+
+      windFilter = audioCtx.createBiquadFilter();
+      windFilter.type = 'bandpass';
+      windFilter.frequency.value = 180;
+      windFilter.Q.value = 1.8;
+
+      windGain = audioCtx.createGain();
+      windGain.gain.value = 0;
+
+      whiteNoise.connect(windFilter);
+      windFilter.connect(windGain);
+      windGain.connect(audioCtx.destination);
+      whiteNoise.start(0);
+    }
+
+    function updateAudioEngine() {
+      if (!state.audioEnabled || !audioCtx || !windGain) return;
+      const speedNorm = Math.min(1, state.telemetry.hubWind / 35);
+      windFilter.frequency.setTargetAtTime(120 + speedNorm * 480, audioCtx.currentTime, 0.2);
+      windGain.gain.setTargetAtTime(0.02 + speedNorm * 0.14, audioCtx.currentTime, 0.2);
+
+      if (state.telemetry.status === 'danger') {
+        playAlarmBeep();
+      }
+    }
+
+    function playAlarmBeep() {
+      if (!state.audioEnabled || !audioCtx) return;
+      const now = Date.now();
+      if (now - lastAlarmTime < 1400) return;
+      lastAlarmTime = now;
+
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(520, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(340, audioCtx.currentTime + 0.25);
+
+      gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.26);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.27);
+    }
+
+    // ---------------------------------------------------------
+    // 7. 2D CANVAS RÜZGAR TÜRBİNİ VE ATMOSFER ANİMASYONU
+    // ---------------------------------------------------------
+    const canvas = document.getElementById('simCanvas');
+    const ctx = canvas.getContext('2d');
+    let particles = [];
+    let wakeTrails = [];
+    let waveOffset = 0;
+
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function initParticles() {
+      particles = [];
+      for (let i = 0; i < 65; i++) {
+        particles.push({
+          x: Math.random() * 1200,
+          y: Math.random() * 500,
+          len: 25 + Math.random() * 55,
+          speedFactor: 0.7 + Math.random() * 0.6,
+          alpha: 0.1 + Math.random() * 0.28
+        });
+      }
+    }
+
+    let lastTimestamp = 0;
+    function animateScene(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+      lastTimestamp = timestamp;
+
+      const width = canvas.clientWidth;
+      const height = canvas.clientHeight;
+
+      state.rotorAngle += state.omega * dt;
+
+      if (state.telemetry.status === 'danger') {
+        state.vibration = (Math.random() - 0.5) * 5;
+      } else {
+        state.vibration *= 0.85;
+      }
+
+      drawBackground(width, height);
+      drawWindParticles(width, height, dt);
+      drawTurbine(width, height, dt);
+
+      requestAnimationFrame(animateScene);
+    }
+
+    function drawBackground(w, h) {
+      const isLight = state.theme === 'light';
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
+
+      if (state.telemetry.status === 'danger') {
+        if (isLight) {
+          skyGrad.addColorStop(0, '#cbd5e1');
+          skyGrad.addColorStop(0.65, '#fecdd3');
+          skyGrad.addColorStop(1, '#fda4af');
+        } else {
+          skyGrad.addColorStop(0, '#090d16');
+          skyGrad.addColorStop(0.65, '#1e1b2e');
+          skyGrad.addColorStop(1, '#291522');
+        }
+      } else if (state.environment === 'offshore') {
+        if (isLight) {
+          skyGrad.addColorStop(0, '#bae6fd');
+          skyGrad.addColorStop(0.68, '#e0f2fe');
+          skyGrad.addColorStop(1, '#f0f9ff');
+        } else {
+          skyGrad.addColorStop(0, '#040914');
+          skyGrad.addColorStop(0.68, '#0c233c');
+          skyGrad.addColorStop(1, '#0e3a5c');
+        }
+      } else {
+        if (isLight) {
+          skyGrad.addColorStop(0, '#bae6fd');
+          skyGrad.addColorStop(0.72, '#e0f2fe');
+          skyGrad.addColorStop(1, '#ecfdf5');
+        } else {
+          skyGrad.addColorStop(0, '#050914');
+          skyGrad.addColorStop(0.72, '#0d1b2a');
+          skyGrad.addColorStop(1, '#132a2e');
+        }
+      }
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.strokeStyle = isLight ? 'rgba(2, 132, 199, 0.08)' : 'rgba(56, 189, 248, 0.04)';
+      ctx.lineWidth = 1;
+      for (let gx = 0; gx < w; gx += 50) {
+        ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke();
+      }
+      for (let gy = 0; gy < h; gy += 50) {
+        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke();
+      }
+
+      const groundY = h * 0.84;
+
+      if (state.environment === 'offshore') {
+        waveOffset += (0.5 + state.windSpeed10m * 0.15) * 0.04;
+        ctx.fillStyle = isLight ? '#0284c7' : '#072a42';
+        ctx.fillRect(0, groundY, w, h - groundY);
+
+        ctx.beginPath();
+        ctx.moveTo(0, groundY);
+        for (let x = 0; x <= w; x += 20) {
+          const wy = groundY + Math.sin(x * 0.025 + waveOffset) * (3 + state.windSpeed10m * 0.18);
+          ctx.lineTo(x, wy);
+        }
+        ctx.lineTo(w, h);
+        ctx.lineTo(0, h);
+        ctx.closePath();
+        ctx.fillStyle = isLight ? '#0369a1' : '#0a3d62';
+        ctx.fill();
+
+        ctx.strokeStyle = isLight ? 'rgba(255, 255, 255, 0.6)' : 'rgba(103, 232, 249, 0.35)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(0, groundY + 12);
+        ctx.quadraticCurveTo(w * 0.25, groundY - 18, w * 0.55, groundY + 4);
+        ctx.quadraticCurveTo(w * 0.8, groundY + 20, w, groundY - 10);
+        ctx.lineTo(w, h);
+        ctx.lineTo(0, h);
+        ctx.closePath();
+        ctx.fillStyle = isLight ? '#86efac' : '#0b1922';
+        ctx.fill();
+
+        ctx.fillStyle = isLight ? '#16a34a' : '#0f292e';
+        ctx.fillRect(0, groundY, w, h - groundY);
+        ctx.strokeStyle = isLight ? 'rgba(21, 128, 61, 0.45)' : 'rgba(52, 211, 153, 0.25)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, groundY);
+        ctx.lineTo(w, groundY);
+        ctx.stroke();
+      }
+    }
+
+    function drawWindParticles(w, h, dt) {
+      const speedPx = (state.telemetry.hubWind * 28);
+      if (speedPx < 5) return;
+      const isLight = state.theme === 'light';
+
+      particles.forEach(p => {
+        p.x += speedPx * p.speedFactor * dt;
+        if (p.x > w + 60) {
+          p.x = -p.len - 20;
+          p.y = Math.random() * (h * 0.82);
+        }
+
+        const grad = ctx.createLinearGradient(p.x, p.y, p.x + p.len, p.y);
+        const color = state.telemetry.status === 'danger'
+          ? (isLight ? '225, 29, 72' : '244, 63, 94')
+          : (isLight ? '2, 132, 199' : '34, 211, 238');
+        const alphaScale = isLight ? p.alpha * 1.4 : p.alpha;
+        grad.addColorStop(0, `rgba(${color}, 0)`);
+        grad.addColorStop(0.5, `rgba(${color}, ${Math.min(0.65, alphaScale)})`);
+        grad.addColorStop(1, `rgba(${color}, 0)`);
+
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x + p.len, p.y);
+        ctx.stroke();
+      });
+    }
+
+    function drawTurbine(w, h, dt) {
+      const isLight = state.theme === 'light';
+      const groundY = h * 0.84;
+      const baseX = w * 0.48 + state.vibration;
+
+      const scaleFactor = Math.min(w, h) / 480;
+      const towerPx = (95 + ((state.towerHeight - 60) / 120) * 115) * scaleFactor;
+      const bladePx = (52 + ((state.bladeLength - 30) / 90) * 85) * scaleFactor;
+      const hubY = groundY - towerPx;
+
+      // 1. Offshore Sarı Geçiş Platformu (Monopile)
+      if (state.environment === 'offshore') {
+        ctx.fillStyle = '#eab308';
+        ctx.fillRect(baseX - 9 * scaleFactor, groundY - 18 * scaleFactor, 18 * scaleFactor, 26 * scaleFactor);
+        ctx.strokeStyle = '#ca8a04';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(baseX - 9 * scaleFactor, groundY - 18 * scaleFactor, 18 * scaleFactor, 26 * scaleFactor);
+      }
+
+      // 2. Türbin Kulesi
+      const baseWidth = 13 * scaleFactor;
+      const topWidth = 6 * scaleFactor;
+      const towerTopY = state.environment === 'offshore' ? groundY - 18 * scaleFactor : groundY;
+
+      const towerGrad = ctx.createLinearGradient(baseX - baseWidth, 0, baseX + baseWidth, 0);
+      towerGrad.addColorStop(0, '#94a3b8');
+      towerGrad.addColorStop(0.4, '#f8fafc');
+      towerGrad.addColorStop(1, '#64748b');
+
+      ctx.fillStyle = towerGrad;
+      ctx.beginPath();
+      ctx.moveTo(baseX - baseWidth, towerTopY);
+      ctx.lineTo(baseX - topWidth, hubY);
+      ctx.lineTo(baseX + topWidth, hubY);
+      ctx.lineTo(baseX + baseWidth, towerTopY);
+      ctx.closePath();
+      ctx.fill();
+
+      // 3. Nasel Gövdesi
+      const nacW = 24 * scaleFactor;
+      const nacH = 12 * scaleFactor;
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath();
+      ctx.roundRect(baseX - nacW * 0.65, hubY - nacH * 0.55, nacW, nacH, 4 * scaleFactor);
+      ctx.fill();
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // Havacılık İkaz Lambası
+      const blink = Math.sin(Date.now() * 0.006) > 0;
+      ctx.fillStyle = blink ? '#ef4444' : '#7f1d1d';
+      ctx.beginPath();
+      ctx.arc(baseX - nacW * 0.5, hubY - nacH * 0.75, 2.5 * scaleFactor, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 4. Kanatlar ve Kanat Ucu Girdap İzleri
+      const angleStep = (Math.PI * 2) / state.blades;
+      const pitchVisualScale = Math.max(0.28, Math.cos((state.pitch * Math.PI) / 180));
+
+      for (let i = 0; i < state.blades; i++) {
+        const theta = state.rotorAngle + i * angleStep;
+        const tipX = baseX + Math.cos(theta) * bladePx;
+        const tipY = hubY + Math.sin(theta) * bladePx;
+
+        if (state.omega > 0.25 && Math.random() < 0.45) {
+          wakeTrails.push({
+            x: tipX,
+            y: tipY,
+            vx: 50 + state.telemetry.hubWind * 14,
+            alpha: 0.45
+          });
+        }
+
+        ctx.save();
+        ctx.translate(baseX, hubY);
+        ctx.rotate(theta);
+
+        const rootW = 5.5 * scaleFactor * pitchVisualScale;
+        const tipW = 1.2 * scaleFactor;
+
+        const bladeGrad = ctx.createLinearGradient(0, -rootW, 0, rootW);
+        bladeGrad.addColorStop(0, '#ffffff');
+        bladeGrad.addColorStop(0.7, '#cbd5e1');
+        bladeGrad.addColorStop(1, '#94a3b8');
+
+        ctx.fillStyle = bladeGrad;
+        ctx.beginPath();
+        ctx.moveTo(0, -rootW * 0.4);
+        ctx.quadraticCurveTo(bladePx * 0.28, -rootW, bladePx, -tipW);
+        ctx.lineTo(bladePx, tipW);
+        ctx.quadraticCurveTo(bladePx * 0.25, rootW * 0.45, 0, rootW * 0.4);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = state.telemetry.status === 'danger' ? '#f43f5e' : '#06b6d4';
+        ctx.fillRect(bladePx * 0.88, -tipW * 1.1, bladePx * 0.12, tipW * 2.2);
+
+        ctx.restore();
+      }
+
+      // Girdap İzlerini Çiz ve Güncelle
+      for (let j = wakeTrails.length - 1; j >= 0; j--) {
+        const wt = wakeTrails[j];
+        wt.x += wt.vx * dt;
+        wt.alpha -= 0.65 * dt;
+        if (wt.alpha <= 0 || wt.x > w) {
+          wakeTrails.splice(j, 1);
+          continue;
+        }
+        ctx.fillStyle = `rgba(103, 232, 249, ${wt.alpha})`;
+        ctx.beginPath();
+        ctx.arc(wt.x, wt.y, 1.5 * scaleFactor, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 5. Rotor Göbeği (Hub Spinner)
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.arc(baseX, hubY, 7.5 * scaleFactor, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#06b6d4';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // 6. Kule Yanı Yükseklik Ölçü Çizgisi
+      const rulerX = baseX - bladePx - 28 * scaleFactor;
+      if (rulerX > 20) {
+        ctx.strokeStyle = isLight ? 'rgba(51, 65, 85, 0.45)' : 'rgba(148, 163, 184, 0.35)';
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(rulerX, groundY);
+        ctx.lineTo(rulerX, hubY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = isLight ? '#334155' : '#94a3b8';
+        ctx.font = '600 11px "JetBrains Mono", monospace';
+        ctx.fillText(`${state.towerHeight}m`, rulerX - 14, (groundY + hubY) / 2);
+      }
+    }
+
+    // ---------------------------------------------------------
+    // 8. CHART.JS CANLI GÜÇ EĞRİSİ (POWER CURVE)
+    // ---------------------------------------------------------
+    let powerChart = null;
+    const windAxis = [0, 2, 3, 5, 7, 9, 11, 13, 15, 18, 21, 25, 26, 30, 35];
+
+    function computeTheoreticalCurve() {
+      const airDensity = state.environment === 'offshore' ? 1.245 : 1.215;
+      const alpha = state.environment === 'offshore' ? 0.11 : 0.16;
+      const shear = Math.pow(state.towerHeight / 10, alpha);
+      const area = Math.PI * Math.pow(state.bladeLength, 2);
+      const maxGenMW = (area * 580) / 1e6;
+      const cpMap = { 2: 0.435, 3: 0.485, 4: 0.465, 5: 0.440 };
+      const cp = cpMap[state.blades];
+
+      return windAxis.map(v10 => {
+        const vHub = v10 * shear;
+        if (vHub < 3.0 || vHub > 25.0) return 0;
+        const pMW = (0.5 * airDensity * area * Math.pow(vHub, 3) * cp) / 1e6;
+        return Number(Math.min(pMW, maxGenMW).toFixed(2));
+      });
+    }
+
+    function initPowerChart() {
+      const chartCtx = document.getElementById('powerCurveChart').getContext('2d');
+      powerChart = new Chart(chartCtx, {
+        type: 'line',
+        data: {
+          labels: windAxis.map(v => v + ' m/s'),
+          datasets: [
+            {
+              label: 'Anlık Çalışma Noktası',
+              data: [{ x: state.windSpeed10m + ' m/s', y: state.telemetry.powerMW }],
+              backgroundColor: '#fbbf24',
+              borderColor: '#ffffff',
+              borderWidth: 2,
+              pointRadius: 8,
+              pointHoverRadius: 10,
+              showLine: false
+            },
+            {
+              label: 'Teorik Güç Eğrisi (MW)',
+              data: computeTheoreticalCurve(),
+              borderColor: '#22d3ee',
+              backgroundColor: 'rgba(34, 211, 238, 0.12)',
+              borderWidth: 2.5,
+              tension: 0.35,
+              fill: true,
+              pointRadius: 2
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 150 },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#0b1120',
+              titleColor: '#22d3ee',
+              bodyColor: '#f1f5f9',
+              borderColor: '#334155',
+              borderWidth: 1
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: 'rgba(51, 65, 85, 0.3)' },
+              ticks: { color: '#94a3b8', font: { family: 'JetBrains Mono', size: 10 } }
+            },
+            y: {
+              beginAtZero: true,
+              grid: { color: 'rgba(51, 65, 85, 0.3)' },
+              ticks: {
+                color: '#94a3b8',
+                font: { family: 'JetBrains Mono', size: 10 },
+                callback: val => val + ' MW'
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function rebuildPowerCurveData() {
+      if (!powerChart) return;
+      powerChart.data.datasets[1].data = computeTheoreticalCurve();
+      updateChartPoint();
+    }
+
+    function updateChartPoint() {
+      if (!powerChart) return;
+      let nearestIdx = 0;
+      let minDiff = Infinity;
+      windAxis.forEach((v, idx) => {
+        const d = Math.abs(v - state.windSpeed10m);
+        if (d < minDiff) {
+          minDiff = d;
+          nearestIdx = idx;
+        }
+      });
+
+      powerChart.data.datasets[0].data = [
+        { x: windAxis[nearestIdx] + ' m/s', y: Number(state.telemetry.powerMW.toFixed(2)) }
+      ];
+      powerChart.update('none');
+    }
+
+    function updateChartTheme() {
+      if (!powerChart) return;
+      const isLight = state.theme === 'light';
+      const gridColor = isLight ? 'rgba(148, 163, 184, 0.25)' : 'rgba(51, 65, 85, 0.3)';
+      const tickColor = isLight ? '#475569' : '#94a3b8';
+
+      powerChart.options.scales.x.grid.color = gridColor;
+      powerChart.options.scales.x.ticks.color = tickColor;
+      powerChart.options.scales.y.grid.color = gridColor;
+      powerChart.options.scales.y.ticks.color = tickColor;
+      powerChart.options.plugins.tooltip.backgroundColor = isLight ? '#ffffff' : '#0b1120';
+      powerChart.options.plugins.tooltip.titleColor = isLight ? '#0891b2' : '#22d3ee';
+      powerChart.options.plugins.tooltip.bodyColor = isLight ? '#0f172a' : '#f1f5f9';
+      powerChart.options.plugins.tooltip.borderColor = isLight ? '#cbd5e1' : '#334155';
+      powerChart.update('none');
+    }
+
+    // ---------------------------------------------------------
+    // 9. BAŞLATMA (INIT)
+    // ---------------------------------------------------------
+    window.addEventListener('resize', resizeCanvas);
+
+    window.onload = function() {
+      resizeCanvas();
+      initParticles();
+      initPowerChart();
+      calculatePhysics();
+      requestAnimationFrame(animateScene);
+    };
+  </script>
+</body>
+</html>
