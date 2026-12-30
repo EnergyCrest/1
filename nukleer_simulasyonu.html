@@ -1,0 +1,1252 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nükleer Reaktör Simülasyonu | EnergyCrest</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            nuclear: {
+              400: '#34d399',
+              500: '#10b981',
+              600: '#059669',
+            },
+            cherenkov: {
+              400: '#22d3ee',
+              500: '#06b6d4',
+              600: '#0891b2',
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      transition: background-color 0.3s ease, color 0.3s ease;
+    }
+
+    /* Glass Panel Stilleri */
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(51, 65, 85, 0.65);
+      box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.55);
+    }
+    html:not(.dark) .glass-panel {
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid rgba(203, 213, 225, 0.9);
+      box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.12);
+    }
+
+    /* Kritik Tehlike Parlaması */
+    .danger-glow {
+      box-shadow: 0 0 28px rgba(239, 68, 68, 0.55), inset 0 0 16px rgba(239, 68, 68, 0.25);
+      animation: pulse-danger 1.2s ease-in-out infinite;
+    }
+    @keyframes pulse-danger {
+      0%, 100% { border-color: rgba(239, 68, 68, 0.9); }
+      50% { border-color: rgba(252, 165, 165, 0.95); }
+    }
+
+    /* Yavaş Dönen Atom İkonu */
+    .spin-slow {
+      animation: spin 12s linear infinite;
+    }
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    /* Özel Slider Stili */
+    input[type="range"].nuc-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 9999px;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].nuc-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #10b981;
+      border: 2px solid #ecfdf5;
+      box-shadow: 0 0 10px rgba(16, 185, 129, 0.7);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].nuc-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+    }
+    input[type="range"].nuc-slider.cyan-thumb::-webkit-slider-thumb {
+      background: #06b6d4;
+      box-shadow: 0 0 10px rgba(6, 182, 212, 0.7);
+    }
+    input[type="range"].nuc-slider.amber-thumb::-webkit-slider-thumb {
+      background: #f59e0b;
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.7);
+    }
+    input[type="range"].nuc-slider.violet-thumb::-webkit-slider-thumb {
+      background: #8b5cf6;
+      box-shadow: 0 0 10px rgba(139, 92, 246, 0.7);
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #10b981; }
+  </style>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+<style>
+    body > header, body > footer { font-family: Inter, sans-serif; }
+    /* Sağ Üst Logo Arkası Işık (Glow) Efekti */
+    .logo-glow-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .logo-glow-wrap::before {
+      content: '';
+      position: absolute;
+      inset: -6px -14px;
+      background: radial-gradient(circle, rgba(165, 243, 252, 0.55) 0%, rgba(56, 189, 248, 0.35) 35%, rgba(14, 165, 233, 0.12) 60%, transparent 78%);
+      filter: blur(12px);
+      pointer-events: none;
+      z-index: 0;
+    }
+    .logo-glow-wrap img {
+      position: relative;
+      z-index: 1;
+      filter: drop-shadow(0 0 10px rgba(165, 243, 252, 0.45));
+    }
+
+</style>
+</head>
+<body class="bg-slate-100 dark:bg-[#060a12] text-slate-900 dark:text-slate-100 min-h-screen flex flex-col">
+
+  <!-- ================= 1. ÜST KONTROL ÇUBUĞU (HEADER) ================= -->
+  <header class="sticky top-0 z-50 border-b border-slate-800/70 bg-[#060a12]/75 backdrop-blur-xl">
+    <div class="w-full px-5 sm:px-8 lg:px-14 h-16 flex items-center justify-between gap-4">
+      <a href="ana_sayfa.html" class="flex items-center gap-3 group shrink-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 via-cyan-500 to-amber-400 flex items-center justify-center text-slate-950 shadow-lg shadow-emerald-500/20 group-hover:scale-105 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+          </svg>
+        </div>
+        <span class="text-base sm:text-lg font-black tracking-tight text-white">EnergyCrest</span>
+      </a>
+
+      <div class="flex items-center gap-3 sm:gap-6 lg:gap-8">
+        <nav class="flex items-center gap-1 sm:gap-5 text-sm font-medium text-slate-300">
+          <!-- Güneş -->
+          <div class="relative group">
+            <button type="button" class="py-2 px-2 sm:px-2.5 rounded-lg hover:text-amber-400 hover:bg-slate-900/80 transition flex items-center gap-1">
+              <span>Güneş</span>
+              <svg class="w-3.5 h-3.5 opacity-70" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div class="invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-all duration-150 absolute left-0 top-full pt-1.5 w-44 z-50">
+              <div class="rounded-xl bg-[#0b1120] border border-slate-700/90 shadow-2xl p-1.5 flex flex-col">
+                <a href="gunes_atlasi.html" class="px-3 py-2 rounded-lg text-xs hover:bg-amber-500/15 hover:text-amber-300 transition">Atlas</a>
+                <a href="gunes_simulasyonu.html" class="px-3 py-2 rounded-lg text-xs hover:bg-amber-500/15 hover:text-amber-300 transition">Simülasyon</a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Rüzgâr -->
+          <div class="relative group">
+            <button type="button" class="py-2 px-2 sm:px-2.5 rounded-lg hover:text-cyan-400 hover:bg-slate-900/80 transition flex items-center gap-1">
+              <span>Rüzgâr</span>
+              <svg class="w-3.5 h-3.5 opacity-70" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div class="invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-all duration-150 absolute left-0 top-full pt-1.5 w-44 z-50">
+              <div class="rounded-xl bg-[#0b1120] border border-slate-700/90 shadow-2xl p-1.5 flex flex-col">
+                <a href="ruzgar_atlasi.html" class="px-3 py-2 rounded-lg text-xs hover:bg-cyan-500/15 hover:text-cyan-300 transition">Atlas</a>
+                <a href="ruzgar_simulasyonu.html" class="px-3 py-2 rounded-lg text-xs hover:bg-cyan-500/15 hover:text-cyan-300 transition">Simülasyon</a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Hidroelektrik -->
+          <div class="relative group">
+            <button type="button" class="py-2 px-2 sm:px-2.5 rounded-lg hover:text-blue-400 hover:bg-slate-900/80 transition flex items-center gap-1">
+              <span>Hidroelektrik</span>
+              <svg class="w-3.5 h-3.5 opacity-70" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div class="invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-all duration-150 absolute left-0 top-full pt-1.5 w-44 z-50">
+              <div class="rounded-xl bg-[#0b1120] border border-slate-700/90 shadow-2xl p-1.5 flex flex-col">
+                <a href="hidroelektrik_atlasi.html" class="px-3 py-2 rounded-lg text-xs hover:bg-blue-500/15 hover:text-blue-300 transition">Atlas</a>
+                <a href="hidroelektrik_simulasyonu.html" class="px-3 py-2 rounded-lg text-xs hover:bg-blue-500/15 hover:text-blue-300 transition">Simülasyon</a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Nükleer -->
+          <div class="relative group">
+            <button type="button" class="py-2 px-2 sm:px-2.5 rounded-lg hover:text-purple-400 hover:bg-slate-900/80 transition flex items-center gap-1">
+              <span>Nükleer</span>
+              <svg class="w-3.5 h-3.5 opacity-70" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div class="invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-all duration-150 absolute right-0 top-full pt-1.5 w-44 z-50">
+              <div class="rounded-xl bg-[#0b1120] border border-slate-700/90 shadow-2xl p-1.5 flex flex-col">
+                <a href="nukleer_atlasi.html" class="px-3 py-2 rounded-lg text-xs hover:bg-purple-500/15 hover:text-purple-300 transition">Atlas</a>
+                <a href="nukleer_simulasyonu.html" class="px-3 py-2 rounded-lg text-xs hover:bg-purple-500/15 hover:text-purple-300 transition">Simülasyon</a>
+              </div>
+            </div>
+          </div>
+        </nav>
+
+        <!-- SAĞ ÜST LOGO ALANI -->
+        <div class="logo-glow-wrap shrink-0 pl-2 sm:pl-4">
+          <img src="logo.png" alt="Logo" class="h-10 sm:h-12 w-auto object-contain select-none" />
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= ANA İÇERİK ALANI ================= -->
+  <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <div class="flex justify-end"><button onclick="resetSimulation()" class="px-3 py-2.5 rounded-xl bg-slate-200/80 dark:bg-slate-800/80 hover:bg-nuclear-500/20 border border-slate-300 dark:border-slate-700 hover:border-nuclear-500/40 text-slate-700 dark:text-slate-200 transition text-xs font-semibold flex items-center gap-1.5">
+          <span>⟲</span>
+          <span class="hidden sm:inline">Sıfırla</span>
+        </button></div>
+
+    <!-- ÜST GRID: SOL (7 SÜTUN) & SAĞ (5 SÜTUN) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- ================= 2. SOL SÜTUN (7 SÜTUN): CANVAS + TELEMETRİ + ETKİ ================= -->
+      <div class="lg:col-span-7 space-y-5">
+
+        <!-- 2D CANVAS SİMÜLASYON SAHNESİ -->
+        <div id="canvasCard" class="glass-panel rounded-3xl overflow-hidden relative transition-all duration-300">
+          <!-- Sol Üst HUD -->
+          <div class="absolute top-3.5 left-3.5 z-10 flex flex-col gap-2 pointer-events-none">
+            <div class="flex items-center gap-2">
+              <span id="statusBadge" class="px-3 py-1 rounded-full text-[11px] font-extrabold tracking-wider uppercase bg-nuclear-500/20 text-nuclear-300 border border-nuclear-500/40 backdrop-blur-md">
+                OPTİMAL ÜRETİM
+              </span>
+              <span id="modeBadge" class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-cherenkov-500/20 text-cherenkov-300 border border-cherenkov-500/40 backdrop-blur-md font-mono">
+                PWR
+              </span>
+            </div>
+
+            <div class="flex flex-wrap gap-1.5 font-mono text-[11px]">
+              <div class="bg-slate-950/75 text-slate-100 border border-slate-700/80 px-2.5 py-1 rounded-lg backdrop-blur-md">
+                <span class="text-slate-400">T_çek:</span> <strong id="hudTemp" class="text-emerald-400">312°C</strong>
+              </div>
+              <div class="bg-slate-950/75 text-slate-100 border border-slate-700/80 px-2.5 py-1 rounded-lg backdrop-blur-md">
+                <span class="text-slate-400">Φ:</span> <strong id="hudFlux" class="text-cyan-400">78%</strong>
+              </div>
+              <div class="bg-slate-950/75 text-slate-100 border border-slate-700/80 px-2.5 py-1 rounded-lg backdrop-blur-md">
+                <span class="text-slate-400">P:</span> <strong id="hudPressure" class="text-violet-300">155 bar</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sağ Üst HUD Butonları -->
+          <div class="absolute top-3.5 right-3.5 z-10 flex flex-col sm:flex-row gap-2">
+            <button onclick="applyOptimum()" class="px-3 py-1.5 rounded-xl text-[11px] font-bold bg-nuclear-500/90 hover:bg-nuclear-400 text-slate-950 shadow-lg shadow-nuclear-500/25 transition active:scale-95">
+              ⚡ Optimum Ayar
+            </button>
+            <button onclick="triggerLOCATest()" class="px-3 py-1.5 rounded-xl text-[11px] font-bold bg-rose-600/90 hover:bg-rose-500 text-white shadow-lg shadow-rose-600/25 transition active:scale-95">
+              ⚠️ LOCA / Aşırı Isınma Testi
+            </button>
+          </div>
+
+          <!-- Responsive Canvas -->
+          <div id="canvasWrapper" class="w-full h-[360px] sm:h-[400px] relative bg-slate-900">
+            <canvas id="reactorCanvas" class="w-full h-full block"></canvas>
+          </div>
+
+          <!-- Alt Uyarı Bandı (Kritik Sıcaklık > 345°C veya SCRAM) -->
+          <div id="warningBanner" class="hidden px-4 py-3 bg-rose-600/95 text-white border-t border-rose-400 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 text-xs sm:text-sm font-bold">
+              <span class="text-lg">🚨</span>
+              <span id="warningText">KRİTİK ÇEKİRDEK SICAKLIĞI! Soğutma kaybı veya aşırı reaktivite tespit edildi.</span>
+            </div>
+            <button onclick="triggerSCRAM()" class="px-4 py-1.5 rounded-xl bg-white text-rose-700 hover:bg-rose-50 font-black text-xs tracking-wide shadow-md transition active:scale-95">
+              🛑 ACİL SCRAM (Çubukları Düşür)
+            </button>
+          </div>
+        </div>
+
+        <!-- 3. TELEMETRİ KARTLARI (4'LÜ GRID) -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+          <div class="glass-panel rounded-2xl p-4">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">Elektrik Gücü</span>
+            <div class="mt-1 flex items-baseline gap-1">
+              <span id="telPower" class="text-2xl font-black text-nuclear-600 dark:text-nuclear-400 font-mono">940</span>
+              <span class="text-xs font-semibold text-slate-400">MW</span>
+            </div>
+            <span class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">Kapasite: <strong id="telCapacity" class="text-slate-700 dark:text-slate-200 font-mono">%78.3</strong></span>
+          </div>
+
+          <div class="glass-panel rounded-2xl p-4">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">Termal Güç</span>
+            <div class="mt-1 flex items-baseline gap-1">
+              <span id="telThermal" class="text-2xl font-black text-cherenkov-600 dark:text-cherenkov-400 font-mono">2765</span>
+              <span class="text-xs font-semibold text-slate-400">MWth</span>
+            </div>
+            <span class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">Verim (η): <strong id="telEff" class="text-slate-700 dark:text-slate-200 font-mono">%34.0</strong></span>
+          </div>
+
+          <div class="glass-panel rounded-2xl p-4">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">Çekirdek Sıc.</span>
+            <div class="mt-1 flex items-baseline gap-1">
+              <span id="telTemp" class="text-2xl font-black text-amber-500 dark:text-amber-400 font-mono">312</span>
+              <span class="text-xs font-semibold text-slate-400">°C</span>
+            </div>
+            <span class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">ρ: <strong id="telReactivity" class="text-slate-700 dark:text-slate-200 font-mono">+12 pcm</strong></span>
+          </div>
+
+          <div class="glass-panel rounded-2xl p-4">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">Soğutucu Debisi</span>
+            <div class="mt-1 flex items-baseline gap-1">
+              <span id="telFlow" class="text-2xl font-black text-violet-600 dark:text-violet-400 font-mono">17.8</span>
+              <span class="text-xs font-semibold text-slate-400">m³/s</span>
+            </div>
+            <span class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">Buhar: <strong id="telSteamP" class="text-slate-700 dark:text-slate-200 font-mono">68 bar</strong></span>
+          </div>
+        </div>
+
+        <!-- 4. GERÇEK HAYAT ETKİ ÇUBUĞU -->
+        <div class="glass-panel rounded-2xl p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-nuclear-500/15 text-nuclear-500 flex items-center justify-center text-lg shrink-0">🏠</div>
+            <div>
+              <span class="text-[10px] uppercase tracking-wider font-bold text-slate-500 dark:text-slate-400 block">Beslenen Hane</span>
+              <span id="impactHomes" class="text-sm sm:text-base font-black text-slate-900 dark:text-white font-mono">1.880.000</span>
+            </div>
+          </div>
+
+          <div class="hidden sm:block w-px h-8 bg-slate-300 dark:bg-slate-700"></div>
+
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-cherenkov-500/15 text-cherenkov-500 flex items-center justify-center text-lg shrink-0">🌱</div>
+            <div>
+              <span class="text-[10px] uppercase tracking-wider font-bold text-slate-500 dark:text-slate-400 block">Önlenen Karbon</span>
+              <span id="impactCO2" class="text-sm sm:text-base font-black text-slate-900 dark:text-white font-mono">761 t CO₂/sa</span>
+            </div>
+          </div>
+
+          <div class="hidden sm:block w-px h-8 bg-slate-300 dark:bg-slate-700"></div>
+
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center text-lg shrink-0">💵</div>
+            <div>
+              <span class="text-[10px] uppercase tracking-wider font-bold text-slate-500 dark:text-slate-400 block">Saatlik Enerji Değeri</span>
+              <span id="impactValue" class="text-sm sm:text-base font-black text-slate-900 dark:text-white font-mono">$65.800/sa</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= 5. SAĞ SÜTUN (5 SÜTUN): MÜHENDİSLİK KONTROL KOKPİTİ ================= -->
+      <div class="lg:col-span-5 glass-panel rounded-3xl p-5 sm:p-6 space-y-5">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-nuclear-600 dark:text-nuclear-400">Mühendislik Kokpiti</span>
+            <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">Reaktör Kontrol Parametreleri</h2>
+          </div>
+          <button onclick="triggerSCRAM()" class="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-600 text-rose-600 dark:text-rose-400 hover:text-white border border-rose-500/40 text-xs font-extrabold transition">
+            SCRAM
+          </button>
+        </div>
+
+        <!-- Reaktör Tipi Seçici -->
+        <div class="space-y-2">
+          <label class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">Reaktör Tipi</label>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button id="btnPWR" onclick="setReactorType('PWR')" class="py-2.5 px-3 rounded-xl text-xs font-bold border transition bg-nuclear-500/15 border-nuclear-500 text-nuclear-700 dark:text-nuclear-300">
+              PWR (Basınçlı Su)
+            </button>
+            <button id="btnBWR" onclick="setReactorType('BWR')" class="py-2.5 px-3 rounded-xl text-xs font-bold border transition bg-slate-100 dark:bg-slate-800/70 border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300">
+              BWR (Kaynar Su)
+            </button>
+          </div>
+        </div>
+
+        <!-- Yakıt Tipi Seçici -->
+        <div class="space-y-2">
+          <label class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">Yakıt Tipi</label>
+          <div class="grid grid-cols-3 gap-2">
+            <button id="btnUO2" onclick="setFuelType('UO2')" class="py-2 px-2 rounded-xl text-xs font-bold border transition bg-cherenkov-500/15 border-cherenkov-500 text-cherenkov-700 dark:text-cherenkov-300">
+              UO₂
+            </button>
+            <button id="btnMOX" onclick="setFuelType('MOX')" class="py-2 px-2 rounded-xl text-xs font-bold border transition bg-slate-100 dark:bg-slate-800/70 border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300">
+              MOX
+            </button>
+            <button id="btnTH" onclick="setFuelType('TH')" class="py-2 px-2 rounded-xl text-xs font-bold border transition bg-slate-100 dark:bg-slate-800/70 border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300">
+              Toryum
+            </button>
+          </div>
+        </div>
+
+        <!-- Sliders -->
+        <div class="space-y-4 pt-1">
+          <!-- 1. Kontrol Çubuğu Çekilme Oranı -->
+          <div class="space-y-1.5">
+            <div class="flex justify-between items-center text-xs">
+              <span class="font-semibold text-slate-700 dark:text-slate-200">Kontrol Çubuğu Çekilme Oranı</span>
+              <span id="valRods" class="font-mono font-bold text-nuclear-600 dark:text-nuclear-400">%65</span>
+            </div>
+            <input id="sliderRods" type="range" min="0" max="100" value="65" step="1"
+              class="w-full nuc-slider bg-slate-300 dark:bg-slate-700" oninput="onControlChange()">
+            <div class="flex justify-between text-[10px] text-slate-500">
+              <span>%0 (Tam Kapalı)</span>
+              <span>%100 (Tam Açık)</span>
+            </div>
+          </div>
+
+          <!-- 2. Borik Asit Konsantrasyonu -->
+          <div class="space-y-1.5">
+            <div class="flex justify-between items-center text-xs">
+              <span class="font-semibold text-slate-700 dark:text-slate-200">Borik Asit Konsantrasyonu</span>
+              <span id="valBoron" class="font-mono font-bold text-violet-600 dark:text-violet-400">450 ppm</span>
+            </div>
+            <input id="sliderBoron" type="range" min="0" max="2000" value="450" step="10"
+              class="w-full nuc-slider violet-thumb bg-slate-300 dark:bg-slate-700" oninput="onControlChange()">
+            <div class="flex justify-between text-[10px] text-slate-500">
+              <span>0 ppm (Yüksek Reaktivite)</span>
+              <span>2000 ppm (Yüksek Emilim)</span>
+            </div>
+          </div>
+
+          <!-- 3. Soğutucu Su Pompa Debisi -->
+          <div class="space-y-1.5">
+            <div class="flex justify-between items-center text-xs">
+              <span class="font-semibold text-slate-700 dark:text-slate-200">Soğutucu Su Pompa Debisi</span>
+              <span id="valPump" class="font-mono font-bold text-cherenkov-600 dark:text-cherenkov-400">%95</span>
+            </div>
+            <input id="sliderPump" type="range" min="20" max="120" value="95" step="1"
+              class="w-full nuc-slider cyan-thumb bg-slate-300 dark:bg-slate-700" oninput="onControlChange()">
+            <div class="flex justify-between text-[10px] text-slate-500">
+              <span>%20 (Düşük Debi)</span>
+              <span>%120 (Maks. Debi)</span>
+            </div>
+          </div>
+
+          <!-- 4. İkincil Buhar Valfi Açıklığı -->
+          <div class="space-y-1.5">
+            <div class="flex justify-between items-center text-xs">
+              <span class="font-semibold text-slate-700 dark:text-slate-200">İkincil Buhar Valfi Açıklığı</span>
+              <span id="valValve" class="font-mono font-bold text-amber-600 dark:text-amber-400">%85</span>
+            </div>
+            <input id="sliderValve" type="range" min="0" max="100" value="85" step="1"
+              class="w-full nuc-slider amber-thumb bg-slate-300 dark:bg-slate-700" oninput="onControlChange()">
+            <div class="flex justify-between text-[10px] text-slate-500">
+              <span>%0 (Türbin İzole)</span>
+              <span>%100 (Tam Buhar)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Nükleer Güç Denklemi Bilgi Kutusu -->
+        <div class="rounded-2xl p-4 bg-slate-100 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-nuclear-600 dark:text-nuclear-400">Nükleer Güç Denklemi</span>
+            <span class="text-[10px] font-mono text-slate-500">Fisyon Modeli</span>
+          </div>
+          <p class="font-mono text-sm sm:text-base font-bold text-slate-900 dark:text-white tracking-wide">
+            P<sub>el</sub> = η · Q<sub>th</sub> = η · Σ<sub>f</sub> · Φ · E<sub>f</sub>
+          </p>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+            <strong>η:</strong> Termal verim, <strong>Σ<sub>f</sub>:</strong> Makroskopik fisyon tesir kesiti, <strong>Φ:</strong> Nötron akısı, <strong>E<sub>f</sub>:</strong> Fisyon başına enerji (~200 MeV).
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 6. ALT BÖLÜM (TAM GENİŞLİK): CHART.JS CANLI GÜÇ EĞRİSİ ================= -->
+    <section class="glass-panel rounded-3xl p-5 sm:p-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-cherenkov-600 dark:text-cherenkov-400">Performans Analizi</span>
+          <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">
+            Kontrol Çubuğu Konumu (%) vs. Elektrik Gücü (MW) Eğrisi
+          </h2>
+        </div>
+        <div class="flex items-center gap-3 text-xs font-medium text-slate-500 dark:text-slate-400">
+          <span class="flex items-center gap-1.5"><span class="w-3 h-1 rounded bg-nuclear-500 inline-block"></span> Güç Eğrisi</span>
+          <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-400 border border-amber-600 inline-block"></span> Anlık Çalışma Noktası</span>
+        </div>
+      </div>
+
+      <div class="w-full h-[260px] sm:h-[290px] relative">
+        <canvas id="powerCurveChart"></canvas>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= FOOTER ================= -->
+  <footer class="relative z-10 border-t border-slate-800/80 bg-[#060a12]/90 backdrop-blur-md py-8 text-center text-xs text-slate-500">
+    <div class="w-full px-5 sm:px-8 lg:px-14 flex items-center justify-center">
+      <div class="font-semibold text-slate-300">
+        EnergyCrest &copy; 2026
+      </div>
+    </div>
+  </footer>
+
+  <!-- ================= JAVASCRIPT: FİZİK, CANVAS, AUDIO & CHART ================= -->
+  <script>
+    // -------------------------------------------------------------
+    // 1. SİMÜLASYON DURUMU (STATE)
+    // -------------------------------------------------------------
+    const state = {
+      reactorType: 'PWR', // PWR | BWR
+      fuelType: 'UO2',    // UO2 | MOX | TH
+      rods: 65,           // %0 - %100
+      boron: 450,         // 0 - 2000 ppm
+      pump: 95,           // %20 - %120
+      valve: 85,          // %0 - %100
+      scrammed: false,
+
+      // Hesaplanan anlık değerler
+      thermalMW: 2765,
+      electricMW: 940,
+      efficiency: 34.0,
+      coreTemp: 312,
+      fluxPct: 78,
+      reactivityPcm: 12,
+      systemPressure: 155,
+      steamPressure: 68,
+      flowM3s: 17.8,
+      status: 'OPTİMAL ÜRETİM'
+    };
+
+    const fuelParams = {
+      UO2: { crossSection: 1.00, effBonus: 0.0, label: 'UO₂ (Uranyum)', glowColor: '#22d3ee' },
+      MOX: { crossSection: 1.08, effBonus: 0.005, label: 'MOX (Plütonyum-Uranyum)', glowColor: '#34d399' },
+      TH:  { crossSection: 0.94, effBonus: 0.012, label: 'Toryum (Th-232)', glowColor: '#38bdf8' }
+    };
+
+    // -------------------------------------------------------------
+    // 2. FİZİK MOTORU (BASİTLEŞTİRİLMİŞ PWR/BWR MODELİ)
+    // -------------------------------------------------------------
+    function calculatePhysicsForRods(rodPos) {
+      const fuel = fuelParams[state.fuelType];
+      const baseEff = state.reactorType === 'PWR' ? 0.342 : 0.330;
+      const eff = baseEff + fuel.effBonus;
+
+      // Borik asit nötron soğurma etkisi
+      const boronFactor = Math.max(0.18, 1 - (state.boron / 3200));
+
+      // Reaktivite ve Nötron Akısı (S-eğrisi benzeri)
+      const rodNormalized = rodPos / 100;
+      const flux = Math.min(125, Math.max(0, Math.pow(rodNormalized, 0.88) * 108 * fuel.crossSection * boronFactor));
+
+      // Termal güç (Maks ~3500 MWth nominal)
+      const thermalMW = flux * 35.2;
+
+      // Valf açıklığı elektrik dönüşümünü doğrudan etkiler
+      const valveFactor = 0.08 + 0.92 * (state.valve / 100);
+      const electricMW = Math.min(1320, thermalMW * eff * valveFactor);
+
+      // Reaktivite (pcm)
+      const reactivityPcm = Math.round(((rodPos - 55) * 11.5) - (state.boron * 0.28) + ((fuel.crossSection - 1) * 400));
+
+      // Soğutucu debisi (m³/s)
+      const flowM3s = (state.pump / 100) * 18.7;
+
+      // Çekirdek Sıcaklığı (°C) - Debi düştükçe sıcaklık hızla artar
+      const heatRemoval = Math.max(0.22, state.pump / 100);
+      const ambient = state.reactorType === 'PWR' ? 278 : 255;
+      const tempRise = (thermalMW / 3500) * 52 / heatRemoval;
+      const coreTemp = ambient + tempRise + (state.valve < 30 ? (30 - state.valve) * 0.9 : 0);
+
+      // Sistem ve Buhar Basıncı (bar)
+      const systemPressure = state.reactorType === 'PWR'
+        ? Math.min(185, 138 + (coreTemp - 280) * 0.55)
+        : Math.min(95, 58 + (coreTemp - 255) * 0.45);
+      const steamPressure = state.reactorType === 'PWR'
+        ? Math.min(82, 42 + (thermalMW / 3500) * 32)
+        : systemPressure;
+
+      return {
+        fluxPct: flux,
+        thermalMW,
+        electricMW,
+        efficiency: eff * 100,
+        reactivityPcm,
+        flowM3s,
+        coreTemp,
+        systemPressure,
+        steamPressure
+      };
+    }
+
+    function updatePhysics() {
+      const res = calculatePhysicsForRods(state.rods);
+      Object.assign(state, res);
+
+      if (state.scrammed || state.rods === 0) {
+        state.status = 'SCRAM';
+      } else if (state.coreTemp > 345) {
+        state.status = 'AŞIRI YÜK / KRİTİK';
+      } else if (state.electricMW < 180) {
+        state.status = 'BEKLEME';
+      } else {
+        state.status = 'OPTİMAL ÜRETİM';
+      }
+
+      updateUI();
+      updateChart();
+      updateAudio();
+    }
+
+    // -------------------------------------------------------------
+    // 3. KULLANICI ARAYÜZÜ (UI) GÜNCELLEME
+    // -------------------------------------------------------------
+    function updateUI() {
+      // HUD
+      document.getElementById('modeBadge').textContent = state.reactorType;
+      document.getElementById('hudTemp').textContent = `${Math.round(state.coreTemp)}°C`;
+      document.getElementById('hudFlux').textContent = `%${Math.round(state.fluxPct)}`;
+      document.getElementById('hudPressure').textContent = `${Math.round(state.systemPressure)} bar`;
+
+      const statusBadge = document.getElementById('statusBadge');
+      const canvasCard = document.getElementById('canvasCard');
+      const warningBanner = document.getElementById('warningBanner');
+      const warningText = document.getElementById('warningText');
+
+      statusBadge.textContent = state.status;
+      if (state.status === 'AŞIRI YÜK / KRİTİK') {
+        statusBadge.className = 'px-3 py-1 rounded-full text-[11px] font-extrabold tracking-wider uppercase bg-rose-600/30 text-rose-200 border border-rose-400 backdrop-blur-md';
+        canvasCard.classList.add('danger-glow');
+        warningBanner.classList.remove('hidden');
+        warningText.textContent = `KRİTİK ÇEKİRDEK SICAKLIĞI (${Math.round(state.coreTemp)}°C)! Acil müdahale gerekiyor.`;
+      } else if (state.status === 'SCRAM') {
+        statusBadge.className = 'px-3 py-1 rounded-full text-[11px] font-extrabold tracking-wider uppercase bg-amber-500/25 text-amber-200 border border-amber-400/50 backdrop-blur-md';
+        canvasCard.classList.remove('danger-glow');
+        warningBanner.classList.add('hidden');
+      } else if (state.status === 'BEKLEME') {
+        statusBadge.className = 'px-3 py-1 rounded-full text-[11px] font-extrabold tracking-wider uppercase bg-sky-500/25 text-sky-200 border border-sky-400/50 backdrop-blur-md';
+        canvasCard.classList.remove('danger-glow');
+        warningBanner.classList.add('hidden');
+      } else {
+        statusBadge.className = 'px-3 py-1 rounded-full text-[11px] font-extrabold tracking-wider uppercase bg-nuclear-500/25 text-nuclear-200 border border-nuclear-400/50 backdrop-blur-md';
+        canvasCard.classList.remove('danger-glow');
+        warningBanner.classList.add('hidden');
+      }
+
+      // Slider etiketleri
+      document.getElementById('valRods').textContent = `%${state.rods}`;
+      document.getElementById('valBoron').textContent = `${state.boron} ppm`;
+      document.getElementById('valPump').textContent = `%${state.pump}`;
+      document.getElementById('valValve').textContent = `%${state.valve}`;
+
+      // Telemetri kartları
+      document.getElementById('telPower').textContent = Math.round(state.electricMW);
+      document.getElementById('telCapacity').textContent = `%${((state.electricMW / 1200) * 100).toFixed(1)}`;
+      document.getElementById('telThermal').textContent = Math.round(state.thermalMW);
+      document.getElementById('telEff').textContent = `%${state.efficiency.toFixed(1)}`;
+      document.getElementById('telTemp').textContent = Math.round(state.coreTemp);
+      document.getElementById('telReactivity').textContent = `${state.reactivityPcm >= 0 ? '+' : ''}${state.reactivityPcm} pcm`;
+      document.getElementById('telFlow').textContent = state.flowM3s.toFixed(1);
+      document.getElementById('telSteamP').textContent = `${Math.round(state.steamPressure)} bar`;
+
+      // Gerçek Hayat Etki Çubuğu
+      const homes = Math.round(state.electricMW * 2000);
+      const co2 = Math.round(state.electricMW * 0.81);
+      const usdValue = Math.round(state.electricMW * 70);
+
+      document.getElementById('impactHomes').textContent = homes.toLocaleString('tr-TR');
+      document.getElementById('impactCO2').textContent = `${co2.toLocaleString('tr-TR')} t CO₂/sa`;
+      document.getElementById('impactValue').textContent = `$${usdValue.toLocaleString('tr-TR')}/sa`;
+    }
+
+    // -------------------------------------------------------------
+    // 4. KONTROL BUTONLARI VE SLIDER OLAYLARI
+    // -------------------------------------------------------------
+    window.onControlChange = function() {
+      state.scrammed = false;
+      state.rods = Number(document.getElementById('sliderRods').value);
+      state.boron = Number(document.getElementById('sliderBoron').value);
+      state.pump = Number(document.getElementById('sliderPump').value);
+      state.valve = Number(document.getElementById('sliderValve').value);
+      updatePhysics();
+    };
+
+    window.setReactorType = function(type) {
+      state.reactorType = type;
+      const btnPWR = document.getElementById('btnPWR');
+      const btnBWR = document.getElementById('btnBWR');
+
+      const activeClass = 'py-2.5 px-3 rounded-xl text-xs font-bold border transition bg-nuclear-500/15 border-nuclear-500 text-nuclear-700 dark:text-nuclear-300';
+      const inactiveClass = 'py-2.5 px-3 rounded-xl text-xs font-bold border transition bg-slate-100 dark:bg-slate-800/70 border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300';
+
+      btnPWR.className = type === 'PWR' ? activeClass : inactiveClass;
+      btnBWR.className = type === 'BWR' ? activeClass : inactiveClass;
+      updatePhysics();
+    };
+
+    window.setFuelType = function(fuel) {
+      state.fuelType = fuel;
+      const map = { UO2: 'btnUO2', MOX: 'btnMOX', TH: 'btnTH' };
+      const activeClass = 'py-2 px-2 rounded-xl text-xs font-bold border transition bg-cherenkov-500/15 border-cherenkov-500 text-cherenkov-700 dark:text-cherenkov-300';
+      const inactiveClass = 'py-2 px-2 rounded-xl text-xs font-bold border transition bg-slate-100 dark:bg-slate-800/70 border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300';
+
+      Object.entries(map).forEach(([k, id]) => {
+        document.getElementById(id).className = k === fuel ? activeClass : inactiveClass;
+      });
+      updatePhysics();
+    };
+
+    window.applyOptimum = function() {
+      state.scrammed = false;
+      state.rods = 74;
+      state.boron = 380;
+      state.pump = 100;
+      state.valve = 92;
+      syncSliders();
+      updatePhysics();
+    };
+
+    window.triggerLOCATest = function() {
+      state.scrammed = false;
+      state.rods = 96;
+      state.boron = 50;
+      state.pump = 25;
+      state.valve = 35;
+      syncSliders();
+      updatePhysics();
+    };
+
+    window.triggerSCRAM = function() {
+      state.scrammed = true;
+      state.rods = 0;
+      state.boron = 1800;
+      state.valve = 0;
+      syncSliders();
+      updatePhysics();
+    };
+
+    window.resetSimulation = function() {
+      state.scrammed = false;
+      state.reactorType = 'PWR';
+      state.fuelType = 'UO2';
+      state.rods = 65;
+      state.boron = 450;
+      state.pump = 95;
+      state.valve = 85;
+      syncSliders();
+      setReactorType('PWR');
+      setFuelType('UO2');
+    };
+
+    function syncSliders() {
+      document.getElementById('sliderRods').value = state.rods;
+      document.getElementById('sliderBoron').value = state.boron;
+      document.getElementById('sliderPump').value = state.pump;
+      document.getElementById('sliderValve').value = state.valve;
+    }
+
+    // -------------------------------------------------------------
+    // 5. GECE / GÜNDÜZ MODU (DARK / LIGHT TOGGLE)
+    // -------------------------------------------------------------
+    window.toggleTheme = function() {
+      const html = document.documentElement;
+      const isDark = html.classList.toggle('dark');
+      document.getElementById('themeIcon').textContent = isDark ? '☀️' : '🌙';
+      document.getElementById('themeText').textContent = isDark ? 'Gündüz' : 'Gece';
+      initChart();
+    };
+
+    // -------------------------------------------------------------
+    // 6. WEB AUDIO API SES MOTORU (TÜRBİN UĞULTUSU & ALARM)
+    // -------------------------------------------------------------
+    let audioCtx = null;
+    let turbineOsc = null;
+    let turbineGain = null;
+    let alarmInterval = null;
+    let audioEnabled = false;
+
+    window.toggleAudio = function() {
+      audioEnabled = !audioEnabled;
+      document.getElementById('audioIcon').textContent = audioEnabled ? '🔊' : '🔇';
+      document.getElementById('audioText').textContent = audioEnabled ? 'Ses Açık' : 'Ses Kapalı';
+
+      if (audioEnabled) {
+        try {
+          if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            turbineOsc = audioCtx.createOscillator();
+            turbineGain = audioCtx.createGain();
+            turbineOsc.type = 'triangle';
+            turbineOsc.frequency.value = 60;
+            turbineGain.gain.value = 0.0;
+            turbineOsc.connect(turbineGain);
+            turbineGain.connect(audioCtx.destination);
+            turbineOsc.start();
+          }
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          updateAudio();
+        } catch (e) {
+          console.warn('Ses motoru başlatılamadı:', e);
+        }
+      } else {
+        if (turbineGain && audioCtx) {
+          turbineGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.1);
+        }
+        if (alarmInterval) {
+          clearInterval(alarmInterval);
+          alarmInterval = null;
+        }
+      }
+    };
+
+    function playBeep() {
+      if (!audioEnabled || !audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.value = 880;
+      gain.gain.value = 0.06;
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.14);
+    }
+
+    function updateAudio() {
+      if (!audioEnabled || !audioCtx || !turbineOsc || !turbineGain) return;
+      const freq = 42 + (state.electricMW / 1200) * 110;
+      const vol = 0.015 + (state.electricMW / 1200) * 0.045;
+      turbineOsc.frequency.setTargetAtTime(freq, audioCtx.currentTime, 0.12);
+      turbineGain.gain.setTargetAtTime(vol, audioCtx.currentTime, 0.12);
+
+      if (state.status === 'AŞIRI YÜK / KRİTİK') {
+        if (!alarmInterval) {
+          playBeep();
+          alarmInterval = setInterval(playBeep, 850);
+        }
+      } else if (alarmInterval) {
+        clearInterval(alarmInterval);
+        alarmInterval = null;
+      }
+    }
+
+    // -------------------------------------------------------------
+    // 7. CHART.JS CANLI GÜÇ EĞRİSİ GRAFİĞİ
+    // -------------------------------------------------------------
+    let powerChart = null;
+
+    function initChart() {
+      const ctx = document.getElementById('powerCurveChart').getContext('2d');
+      const isDark = document.documentElement.classList.contains('dark');
+      const textColor = isDark ? '#94a3b8' : '#475569';
+      const gridColor = isDark ? 'rgba(51, 65, 85, 0.45)' : 'rgba(203, 213, 225, 0.8)';
+
+      const curveData = [];
+      for (let r = 0; r <= 100; r += 5) {
+        const p = calculatePhysicsForRods(r);
+        curveData.push({ x: r, y: Math.round(p.electricMW) });
+      }
+
+      if (powerChart) powerChart.destroy();
+
+      powerChart = new Chart(ctx, {
+        type: 'scatter',
+        data: {
+          datasets: [
+            {
+              label: 'Elektrik Gücü (MW)',
+              data: curveData,
+              showLine: true,
+              borderColor: '#10b981',
+              backgroundColor: 'rgba(16, 185, 129, 0.12)',
+              fill: true,
+              tension: 0.35,
+              borderWidth: 2.5,
+              pointRadius: 0
+            },
+            {
+              label: 'Anlık Çalışma Noktası',
+              data: [{ x: state.rods, y: Math.round(state.electricMW) }],
+              backgroundColor: '#facc15',
+              borderColor: '#854d0e',
+              borderWidth: 2.5,
+              pointRadius: 8,
+              pointHoverRadius: 10
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 150 },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: isDark ? '#0f172a' : '#ffffff',
+              titleColor: isDark ? '#f8fafc' : '#0f172a',
+              bodyColor: isDark ? '#cbd5e1' : '#334155',
+              borderColor: isDark ? '#334155' : '#cbd5e1',
+              borderWidth: 1,
+              callbacks: {
+                label: (ctx) => `Çubuk: %${ctx.parsed.x} → ${ctx.parsed.y} MW`
+              }
+            }
+          },
+          scales: {
+            x: {
+              type: 'linear',
+              min: 0,
+              max: 100,
+              title: { display: true, text: 'Kontrol Çubuğu Çekilme Oranı (%)', color: textColor, font: { weight: 'bold', size: 11 } },
+              ticks: { color: textColor },
+              grid: { color: gridColor }
+            },
+            y: {
+              min: 0,
+              max: 1400,
+              title: { display: true, text: 'Elektrik Gücü (MW)', color: textColor, font: { weight: 'bold', size: 11 } },
+              ticks: { color: textColor },
+              grid: { color: gridColor }
+            }
+          }
+        }
+      });
+    }
+
+    function updateChart() {
+      if (!powerChart) return;
+      const curveData = [];
+      for (let r = 0; r <= 100; r += 5) {
+        const p = calculatePhysicsForRods(r);
+        curveData.push({ x: r, y: Math.round(p.electricMW) });
+      }
+      powerChart.data.datasets[0].data = curveData;
+      powerChart.data.datasets[1].data = [{ x: state.rods, y: Math.round(state.electricMW) }];
+      powerChart.update();
+    }
+
+    // -------------------------------------------------------------
+    // 8. 2D CANVAS CANLI NÜKLEER SANTRAL KESİTİ ANİMASYONU
+    // -------------------------------------------------------------
+    const canvas = document.getElementById('reactorCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let turbineAngle = 0;
+    let flowOffset = 0;
+    const steamPuffs = [];
+    const neutrons = [];
+
+    for (let i = 0; i < 24; i++) {
+      neutrons.push({
+        x: Math.random(),
+        y: Math.random(),
+        vx: (Math.random() - 0.5) * 0.02,
+        vy: (Math.random() - 0.5) * 0.02
+      });
+    }
+
+    function resizeCanvas() {
+      const wrapper = document.getElementById('canvasWrapper');
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = wrapper.clientWidth * dpr;
+      canvas.height = wrapper.clientHeight * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function drawReactorScene() {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      const isDark = document.documentElement.classList.contains('dark');
+
+      // Arka Plan Gradyanı
+      const bg = ctx.createLinearGradient(0, 0, 0, h);
+      if (isDark) {
+        bg.addColorStop(0, '#07111e');
+        bg.addColorStop(1, '#0f172a');
+      } else {
+        bg.addColorStop(0, '#dbeafe');
+        bg.addColorStop(1, '#e2e8f0');
+      }
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+
+      // Zemin Çizgisi
+      const groundY = h - 38;
+      ctx.fillStyle = isDark ? '#1e293b' : '#cbd5e1';
+      ctx.fillRect(0, groundY, w, 38);
+
+      // Ölçekli koordinatlar
+      const coreX = w * 0.14;
+      const coreY = h * 0.34;
+      const coreW = Math.min(130, w * 0.17);
+      const coreH = Math.min(175, h * 0.48);
+
+      const sgX = w * 0.39;
+      const sgY = h * 0.31;
+      const sgW = Math.min(68, w * 0.09);
+      const sgH = coreH * 0.92;
+
+      const turbX = w * 0.62;
+      const turbY = h * 0.47;
+
+      const towerX = w * 0.85;
+      const towerBaseY = groundY;
+      const towerTopY = h * 0.28;
+
+      // 1) Soğutma Kulesi (Hiperbolik)
+      ctx.save();
+      ctx.fillStyle = isDark ? '#334155' : '#94a3b8';
+      ctx.strokeStyle = isDark ? '#475569' : '#64748b';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(towerX - 46, towerBaseY);
+      ctx.quadraticCurveTo(towerX - 24, (towerBaseY + towerTopY) * 0.55, towerX - 30, towerTopY);
+      ctx.lineTo(towerX + 30, towerTopY);
+      ctx.quadraticCurveTo(towerX + 24, (towerBaseY + towerTopY) * 0.55, towerX + 46, towerBaseY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // Buhar Bulutları
+      const steamIntensity = Math.max(0.1, state.electricMW / 1200);
+      if (Math.random() < 0.35 * steamIntensity + 0.08) {
+        steamPuffs.push({
+          x: towerX + (Math.random() - 0.5) * 34,
+          y: towerTopY - 4,
+          r: 10 + Math.random() * 12,
+          alpha: 0.55 * steamIntensity + 0.15,
+          vx: 0.4 + Math.random() * 0.5,
+          vy: -(0.7 + Math.random() * 0.9)
+        });
+      }
+      for (let i = steamPuffs.length - 1; i >= 0; i--) {
+        const p = steamPuffs[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.r += 0.28;
+        p.alpha -= 0.0045;
+        if (p.alpha <= 0) {
+          steamPuffs.splice(i, 1);
+          continue;
+        }
+        ctx.fillStyle = isDark
+          ? `rgba(226, 232, 240, ${p.alpha})`
+          : `rgba(255, 255, 255, ${p.alpha})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 2) Boru Devresi & Akan Su/Buhar Parçacıkları
+      const flowSpeed = (state.pump / 100) * 2.2;
+      flowOffset = (flowOffset + flowSpeed) % 24;
+
+      // Birincil Devre (Core -> SG -> Core)
+      ctx.strokeStyle = state.reactorType === 'PWR' ? '#06b6d4' : '#38bdf8';
+      ctx.lineWidth = 8;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      if (state.reactorType === 'PWR') {
+        ctx.moveTo(coreX + coreW, coreY + coreH * 0.25);
+        ctx.lineTo(sgX, sgY + sgH * 0.25);
+        ctx.moveTo(sgX, sgY + sgH * 0.8);
+        ctx.lineTo(coreX + coreW, coreY + coreH * 0.8);
+      } else {
+        // BWR: Doğrudan Türbine
+        ctx.moveTo(coreX + coreW, coreY + coreH * 0.22);
+        ctx.lineTo(turbX, coreY + coreH * 0.22);
+        ctx.lineTo(turbX, turbY - 22);
+      }
+      ctx.stroke();
+
+      // Akan parçacık efekti
+      ctx.strokeStyle = state.coreTemp > 345 ? '#fb7185' : '#a5f3fc';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([8, 16]);
+      ctx.lineDashOffset = -flowOffset;
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // İkincil Buhar Hattı (SG -> Türbin) [PWR]
+      if (state.reactorType === 'PWR') {
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(sgX + sgW * 0.5, sgY);
+        ctx.lineTo(sgX + sgW * 0.5, sgY - 18);
+        ctx.lineTo(turbX, sgY - 18);
+        ctx.lineTo(turbX, turbY - 22);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#f1f5f9';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([6, 14]);
+        ctx.lineDashOffset = -flowOffset * 1.3 * (state.valve / 100);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // 3) Buhar Jeneratörü (Sadece PWR modunda aktif görünür)
+      if (state.reactorType === 'PWR') {
+        ctx.fillStyle = isDark ? '#1e293b' : '#cbd5e1';
+        ctx.strokeStyle = '#06b6d4';
+        ctx.lineWidth = 2;
+        roundRect(ctx, sgX, sgY, sgW, sgH, 20, true, true);
+        ctx.fillStyle = isDark ? '#0e7490' : '#38bdf8';
+        ctx.globalAlpha = 0.45;
+        roundRect(ctx, sgX + 6, sgY + sgH * 0.35, sgW - 12, sgH * 0.58, 12, true, false);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = isDark ? '#e2e8f0' : '#0f172a';
+        ctx.font = 'bold 10px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('BUHAR ÜR.', sgX + sgW / 2, sgY + sgH + 16);
+      }
+
+      // 4) Reaktör Basınç Kabı (Core)
+      ctx.fillStyle = isDark ? '#0f172a' : '#cbd5e1';
+      ctx.strokeStyle = state.coreTemp > 345 ? '#ef4444' : '#10b981';
+      ctx.lineWidth = 3;
+      roundRect(ctx, coreX, coreY, coreW, coreH, 26, true, true);
+
+      // Cherenkov / Sıcaklık Parlaması
+      const glowIntensity = Math.min(1, state.fluxPct / 100);
+      const fuelGlow = state.coreTemp > 345 ? 'rgba(239,68,68,' : 'rgba(6,182,212,';
+      const coreGrad = ctx.createRadialGradient(
+        coreX + coreW / 2, coreY + coreH * 0.65, 10,
+        coreX + coreW / 2, coreY + coreH * 0.65, coreW * 0.72
+      );
+      coreGrad.addColorStop(0, `${fuelGlow}${0.22 + glowIntensity * 0.55})`);
+      coreGrad.addColorStop(1, 'transparent');
+      ctx.fillStyle = coreGrad;
+      roundRect(ctx, coreX + 4, coreY + 4, coreW - 8, coreH - 8, 22, true, false);
+
+      // Yakıt Çubukları
+      const fuelCols = 5;
+      const fuelW = 8;
+      const fuelH = coreH * 0.48;
+      const fuelStartX = coreX + (coreW - (fuelCols * fuelW + (fuelCols - 1) * 10)) / 2;
+      const fuelY = coreY + coreH - fuelH - 18;
+
+      for (let i = 0; i < fuelCols; i++) {
+        const fx = fuelStartX + i * (fuelW + 10);
+        ctx.fillStyle = state.coreTemp > 345 ? '#ef4444' : (glowIntensity > 0.15 ? '#f59e0b' : '#475569');
+        roundRect(ctx, fx, fuelY, fuelW, fuelH, 3, true, false);
+      }
+
+      // Hareketli Kontrol Çubukları (Yukarı/Aşağı)
+      const rodLift = (state.rods / 100) * (fuelH * 0.78);
+      for (let i = 0; i < fuelCols; i++) {
+        const rx = fuelStartX + i * (fuelW + 10) + 1;
+        const rodTop = coreY - 22 - rodLift;
+        ctx.fillStyle = isDark ? '#cbd5e1' : '#334155';
+        ctx.fillRect(rx, Math.max(coreY - 38, rodTop), fuelW - 2, fuelH + 22);
+      }
+
+      // Nötron Parçacıkları
+      const neutronSpeed = 0.35 + (state.fluxPct / 100) * 1.4;
+      ctx.fillStyle = state.coreTemp > 345 ? '#fca5a5' : fuelParams[state.fuelType].glowColor;
+      neutrons.forEach(n => {
+        n.x += n.vx * neutronSpeed;
+        n.y += n.vy * neutronSpeed;
+        if (n.x < 0 || n.x > 1) n.vx *= -1;
+        if (n.y < 0 || n.y > 1) n.vy *= -1;
+        if (state.fluxPct > 2) {
+          ctx.beginPath();
+          ctx.arc(coreX + 14 + n.x * (coreW - 28), fuelY + n.y * fuelH, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+
+      ctx.fillStyle = isDark ? '#e2e8f0' : '#0f172a';
+      ctx.font = 'bold 10px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('REAKTÖR ÇEKİRDEĞİ', coreX + coreW / 2, coreY + coreH + 16);
+
+      // 5) Dönen Buhar Türbini / Jeneratör
+      const spinRate = (state.electricMW / 1200) * 0.16;
+      turbineAngle += spinRate;
+
+      ctx.save();
+      ctx.translate(turbX, turbY);
+      // Dış gövde
+      ctx.fillStyle = isDark ? '#1e293b' : '#cbd5e1';
+      ctx.strokeStyle = '#10b981';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 28, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Dönen Kanatlar
+      ctx.rotate(turbineAngle);
+      ctx.fillStyle = '#34d399';
+      for (let b = 0; b < 6; b++) {
+        ctx.rotate(Math.PI / 3);
+        ctx.fillRect(-3, -22, 6, 16);
+      }
+      ctx.restore();
+
+      ctx.fillStyle = isDark ? '#e2e8f0' : '#0f172a';
+      ctx.font = 'bold 10px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('TÜRBİN & JEN.', turbX, turbY + 46);
+
+      // Soğutma Kulesi Etiketi
+      ctx.fillText('SOĞUTMA KULESİ', towerX, towerBaseY + 18);
+
+      requestAnimationFrame(drawReactorScene);
+    }
+
+    function roundRect(ctx, x, y, width, height, radius, fill, stroke) {
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.lineTo(x + width - radius, y);
+      ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+      ctx.lineTo(x + width, y + height - radius);
+      ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+      ctx.lineTo(x + radius, y + height);
+      ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+      ctx.lineTo(x, y + radius);
+      ctx.quadraticCurveTo(x, y, x + radius, y);
+      ctx.closePath();
+      if (fill) ctx.fill();
+      if (stroke) ctx.stroke();
+    }
+
+    // -------------------------------------------------------------
+    // 9. BAŞLATMA
+    // -------------------------------------------------------------
+    window.addEventListener('resize', resizeCanvas);
+    window.onload = function() {
+      resizeCanvas();
+      initChart();
+      updatePhysics();
+      drawReactorScene();
+    };
+  </script>
+</body>
+</html>

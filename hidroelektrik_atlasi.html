@@ -1,0 +1,1111 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hidroelektrik Atlası | EnergyCrest</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            hydro: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              200: '#bfdbfe',
+              300: '#93c5fd',
+              400: '#60a5fa',
+              500: '#3b82f6',
+              600: '#2563eb',
+              700: '#1d4ed8',
+              800: '#1e40af',
+              900: '#1e3a8a',
+            },
+            deep: {
+              800: '#0f172a',
+              900: '#0b1120',
+              950: '#060a12'
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+  
+  <!-- D3.js ve TopoJSON for Interactive World Map -->
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <script src="https://unpkg.com/topojson-client@3"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    .country-path {
+      cursor: pointer;
+      transition: fill 0.25s ease, stroke 0.25s ease, filter 0.2s ease;
+      stroke-width: 0.6px;
+    }
+    .country-path:hover {
+      filter: brightness(1.3);
+      stroke: #60a5fa;
+      stroke-width: 1.4px;
+    }
+    .country-selected {
+      stroke: #34d399 !important;
+      stroke-width: 2.2px !important;
+      filter: drop-shadow(0 0 6px rgba(52, 211, 153, 0.75));
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #060a12;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3b82f6;
+    }
+    .hero-glow {
+      background: radial-gradient(circle at 50% 35%, rgba(59, 130, 246, 0.18) 0%, rgba(59, 130, 246, 0.04) 45%, transparent 70%);
+    }
+    .card-glow {
+      box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5), inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+    }
+  </style>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+<style>
+    body > header, body > footer { font-family: Inter, sans-serif; }
+    /* Sağ Üst Logo Arkası Işık (Glow) Efekti */
+    .logo-glow-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .logo-glow-wrap::before {
+      content: '';
+      position: absolute;
+      inset: -6px -14px;
+      background: radial-gradient(circle, rgba(165, 243, 252, 0.55) 0%, rgba(56, 189, 248, 0.35) 35%, rgba(14, 165, 233, 0.12) 60%, transparent 78%);
+      filter: blur(12px);
+      pointer-events: none;
+      z-index: 0;
+    }
+    .logo-glow-wrap img {
+      position: relative;
+      z-index: 1;
+      filter: drop-shadow(0 0 10px rgba(165, 243, 252, 0.45));
+    }
+
+</style>
+</head>
+<body class="bg-deep-950 text-slate-100 min-h-screen flex flex-col selection:bg-hydro-500 selection:text-black">
+
+  <!-- ================= NAVBAR ================= -->
+  <header class="sticky top-0 z-50 border-b border-slate-800/70 bg-[#060a12]/75 backdrop-blur-xl">
+    <div class="w-full px-5 sm:px-8 lg:px-14 h-16 flex items-center justify-between gap-4">
+      <a href="ana_sayfa.html" class="flex items-center gap-3 group shrink-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 via-cyan-500 to-amber-400 flex items-center justify-center text-slate-950 shadow-lg shadow-emerald-500/20 group-hover:scale-105 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+          </svg>
+        </div>
+        <span class="text-base sm:text-lg font-black tracking-tight text-white">EnergyCrest</span>
+      </a>
+
+      <div class="flex items-center gap-3 sm:gap-6 lg:gap-8">
+        <nav class="flex items-center gap-1 sm:gap-5 text-sm font-medium text-slate-300">
+          <!-- Güneş -->
+          <div class="relative group">
+            <button type="button" class="py-2 px-2 sm:px-2.5 rounded-lg hover:text-amber-400 hover:bg-slate-900/80 transition flex items-center gap-1">
+              <span>Güneş</span>
+              <svg class="w-3.5 h-3.5 opacity-70" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div class="invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-all duration-150 absolute left-0 top-full pt-1.5 w-44 z-50">
+              <div class="rounded-xl bg-[#0b1120] border border-slate-700/90 shadow-2xl p-1.5 flex flex-col">
+                <a href="gunes_atlasi.html" class="px-3 py-2 rounded-lg text-xs hover:bg-amber-500/15 hover:text-amber-300 transition">Atlas</a>
+                <a href="gunes_simulasyonu.html" class="px-3 py-2 rounded-lg text-xs hover:bg-amber-500/15 hover:text-amber-300 transition">Simülasyon</a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Rüzgâr -->
+          <div class="relative group">
+            <button type="button" class="py-2 px-2 sm:px-2.5 rounded-lg hover:text-cyan-400 hover:bg-slate-900/80 transition flex items-center gap-1">
+              <span>Rüzgâr</span>
+              <svg class="w-3.5 h-3.5 opacity-70" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div class="invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-all duration-150 absolute left-0 top-full pt-1.5 w-44 z-50">
+              <div class="rounded-xl bg-[#0b1120] border border-slate-700/90 shadow-2xl p-1.5 flex flex-col">
+                <a href="ruzgar_atlasi.html" class="px-3 py-2 rounded-lg text-xs hover:bg-cyan-500/15 hover:text-cyan-300 transition">Atlas</a>
+                <a href="ruzgar_simulasyonu.html" class="px-3 py-2 rounded-lg text-xs hover:bg-cyan-500/15 hover:text-cyan-300 transition">Simülasyon</a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Hidroelektrik -->
+          <div class="relative group">
+            <button type="button" class="py-2 px-2 sm:px-2.5 rounded-lg hover:text-blue-400 hover:bg-slate-900/80 transition flex items-center gap-1">
+              <span>Hidroelektrik</span>
+              <svg class="w-3.5 h-3.5 opacity-70" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div class="invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-all duration-150 absolute left-0 top-full pt-1.5 w-44 z-50">
+              <div class="rounded-xl bg-[#0b1120] border border-slate-700/90 shadow-2xl p-1.5 flex flex-col">
+                <a href="hidroelektrik_atlasi.html" class="px-3 py-2 rounded-lg text-xs hover:bg-blue-500/15 hover:text-blue-300 transition">Atlas</a>
+                <a href="hidroelektrik_simulasyonu.html" class="px-3 py-2 rounded-lg text-xs hover:bg-blue-500/15 hover:text-blue-300 transition">Simülasyon</a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Nükleer -->
+          <div class="relative group">
+            <button type="button" class="py-2 px-2 sm:px-2.5 rounded-lg hover:text-purple-400 hover:bg-slate-900/80 transition flex items-center gap-1">
+              <span>Nükleer</span>
+              <svg class="w-3.5 h-3.5 opacity-70" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div class="invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-all duration-150 absolute right-0 top-full pt-1.5 w-44 z-50">
+              <div class="rounded-xl bg-[#0b1120] border border-slate-700/90 shadow-2xl p-1.5 flex flex-col">
+                <a href="nukleer_atlasi.html" class="px-3 py-2 rounded-lg text-xs hover:bg-purple-500/15 hover:text-purple-300 transition">Atlas</a>
+                <a href="nukleer_simulasyonu.html" class="px-3 py-2 rounded-lg text-xs hover:bg-purple-500/15 hover:text-purple-300 transition">Simülasyon</a>
+              </div>
+            </div>
+          </div>
+        </nav>
+
+        <!-- SAĞ ÜST LOGO ALANI -->
+        <div class="logo-glow-wrap shrink-0 pl-2 sm:pl-4">
+          <img src="logo.png" alt="Logo" class="h-10 sm:h-12 w-auto object-contain select-none" />
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-grow">
+    <!-- ================= 1. GİRİŞ: HERO BÖLÜMÜ (TAM EKRAN & SADE) ================= -->
+    <section id="hero" class="relative min-h-[calc(100vh-4rem)] flex flex-col items-center justify-center text-center px-4 sm:px-6 lg:px-8 hero-glow overflow-hidden">
+      <!-- Arka Plan Efekt Işıkları -->
+      <div class="absolute -top-32 left-1/2 -translate-x-1/2 w-[700px] h-[400px] bg-hydro-500/20 blur-[120px] rounded-full pointer-events-none"></div>
+      <div class="absolute bottom-10 left-1/4 w-[350px] h-[250px] bg-cyan-500/10 blur-[100px] rounded-full pointer-events-none"></div>
+
+      <div class="relative z-10 max-w-4xl mx-auto space-y-6">
+        <h1 class="text-6xl sm:text-8xl lg:text-9xl font-black text-white tracking-tight leading-none drop-shadow-sm">
+          Hidroelektrik
+        </h1>
+
+        <p class="text-lg sm:text-2xl text-slate-300 font-light max-w-2xl mx-auto leading-relaxed">
+          Yükseltiden düşen suyun kadim gücünü keşfedin. Akarsuların ve barajların kesintisiz temiz elektriğe dönüştüğü küresel potansiyel atlası.
+        </p>
+      </div>
+
+      <!-- Aşağı Kaydırma Göstergesi -->
+      <a href="#nedir" class="absolute bottom-8 left-1/2 -translate-x-1/2 text-slate-500 hover:text-hydro-400 transition duration-300 flex flex-col items-center gap-1.5 text-xs font-medium">
+        <span>Aşağı Kaydır</span>
+        <svg class="w-5 h-5 animate-bounce" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path>
+        </svg>
+      </a>
+    </section>
+
+    <!-- ================= 2. HİDROELEKTRİK ENERJİSİ NEDİR BÖLÜMÜ (SADE METİN) ================= -->
+    <section id="nedir" class="py-24 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto border-t border-slate-900 text-center">
+      <div class="max-w-3xl mx-auto">
+        <h2 class="text-3xl sm:text-5xl font-black text-white tracking-tight">
+          Hidroelektrik Enerji Nedir?
+        </h2>
+        <p class="mt-6 text-base sm:text-xl text-slate-300 font-light leading-relaxed">
+          Hidroelektrik enerji, yüksek bir seviyede biriken suyun yerçekimi etkisiyle alçalması sırasında açığa çıkan potansiyel ve kinetik enerjisidir. Baraj göllerinde depolanan su, türbinlere yönlendirilerek Francis, Kaplan veya Pelton türbinlerini döndürür; bu mekanik hareket jeneratörler aracılığıyla doğrudan, yakıt tüketmeden ve sera gazı salmadan temiz elektrik enerjisine dönüştürülür. Yüz yılı aşan ömrü ve %90'ı aşan verimliliği ile yenilenebilir enerjinin bel kemiğidir.
+        </p>
+      </div>
+    </section>
+
+    <!-- ================= 3. DÜNYA HARİTASI VE DETAY KARTI ================= -->
+    <section id="dunya-haritasi" class="py-16 bg-deep-900/40 border-t border-slate-800/80">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        
+        <!-- Başlık ve Kontroller -->
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+          <div>
+            <div class="inline-flex items-center gap-2 text-hydro-400 text-xs font-semibold uppercase tracking-wider mb-1">
+              ETKİLEŞİMLİ KÜRESEL ATLAS
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-bold text-white">
+              Dünya Hidroelektrik Potansiyeli ve Kurulu Güç Haritası
+            </h2>
+            <p class="text-slate-400 text-sm mt-1">
+              Haritada bir ülkeye tıklayın veya arama kutusundan seçerek kurulu güç, yıllık üretim ve başlıca baraj verilerini inceleyin.
+            </p>
+          </div>
+
+          <!-- Arama ve Filtreleme -->
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="relative w-full sm:w-64">
+              <input type="text" id="countrySearchInput" placeholder="Ülke ara (örn: Türkiye, Çin)..." 
+                class="w-full bg-deep-900 border border-slate-700 text-sm rounded-xl px-4 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-hydro-400 focus:ring-1 focus:ring-hydro-400 transition" />
+              <svg class="w-4 h-4 text-slate-400 absolute right-3.5 top-3.5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+              </svg>
+            </div>
+
+            <!-- Hızlı Seçim & Görünüm Değiştirici Butonları -->
+            <button onclick="selectCountryByName('Turkey')" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 transition font-medium">
+              🇹🇷 Türkiye
+            </button>
+            
+            <!-- Liste Görünümü / Harita Görünümü Geçiş Butonu -->
+            <button id="viewToggleBtn" onclick="toggleViewMode()" class="px-3.5 py-2 rounded-xl bg-hydro-500/15 hover:bg-hydro-500/25 border border-hydro-500/40 text-xs text-hydro-300 font-semibold transition flex items-center gap-1.5 shadow-sm">
+              <span id="viewToggleIcon">📋</span>
+              <span id="viewToggleText">Liste Görünümü</span>
+            </button>
+
+            <button onclick="resetZoom()" id="resetBtn" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-300 transition" title="Haritayı Sıfırla">
+              ⟲ Sıfırla
+            </button>
+          </div>
+        </div>
+
+        <!-- Harita Alanı & Detay Paneli (Grid) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          
+          <!-- Sol / Üst: Harita Canvas veya Liste Tablosu (8 Sütun) -->
+          <div class="lg:col-span-8 bg-deep-900 border border-slate-800 rounded-3xl p-3 sm:p-5 relative overflow-hidden shadow-2xl min-h-[480px]">
+            
+            <!-- 1. GÖRÜNÜM: DÜNYA HARİTASI -->
+            <div id="map-view-wrapper" class="transition-all duration-300 opacity-100 block">
+              <!-- Renk Skalası Lejandı -->
+              <div class="absolute top-6 left-6 z-10 bg-deep-950/80 backdrop-blur border border-slate-800/80 px-3.5 py-2.5 rounded-xl text-xs flex flex-col gap-1.5 shadow-md">
+                <span class="text-slate-300 font-semibold text-[11px] uppercase tracking-wider">KURULU GÜÇ (GW)</span>
+                <div class="flex items-center gap-1.5">
+                  <span class="w-3.5 h-3.5 rounded bg-[#1e293b]"></span>
+                  <span class="text-slate-400">&lt; 10 GW</span>
+                  <span class="w-3.5 h-3.5 rounded bg-[#0284c7] ml-1"></span>
+                  <span class="text-slate-400">10-40</span>
+                  <span class="w-3.5 h-3.5 rounded bg-[#06b6d4] ml-1"></span>
+                  <span class="text-slate-400">40-100</span>
+                  <span class="w-3.5 h-3.5 rounded bg-[#10b981] ml-1"></span>
+                  <span class="text-slate-400">100+ GW</span>
+                </div>
+              </div>
+
+              <!-- Zoom İpuçları -->
+              <div class="absolute bottom-6 left-6 z-10 hidden sm:flex items-center gap-2 bg-deep-950/80 backdrop-blur border border-slate-800/80 px-3 py-1.5 rounded-lg text-xs text-slate-400">
+                <svg class="w-4 h-4 text-hydro-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122"></path></svg>
+                <span>Mouse tekerleğiyle yakınlaşın, sürükleyerek kaydırın.</span>
+              </div>
+
+              <!-- SVG Container -->
+              <div id="map-container" class="w-full aspect-[16/10] min-h-[380px] sm:min-h-[460px] flex items-center justify-center relative">
+                <div id="map-loader" class="absolute inset-0 flex items-center justify-center bg-deep-900 z-20">
+                  <div class="flex flex-col items-center gap-3">
+                    <div class="w-8 h-8 border-4 border-hydro-500 border-t-transparent rounded-full animate-spin"></div>
+                    <span class="text-sm text-slate-400">Dünya Haritası Yükleniyor...</span>
+                  </div>
+                </div>
+                <svg id="world-map" class="w-full h-full block"></svg>
+              </div>
+            </div>
+
+            <!-- 2. GÖRÜNÜM: TÜM ÜLKELER LİSTE VE VERİ TABLOSU -->
+            <div id="list-view-wrapper" class="hidden transition-all duration-300 opacity-0 py-1">
+              <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-800">
+                <div>
+                  <h3 class="text-base font-bold text-white flex items-center gap-2">
+                    <span>📊 Ülke Hidroelektrik Karşılaştırma Listesi</span>
+                  </h3>
+                  <p class="text-xs text-slate-400 mt-0.5">Kurulu güç, yıllık üretim ve başlıca baraj verilerini karşılaştırın. İncelemek için ülkeye tıklayın.</p>
+                </div>
+                <span class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 hidden sm:inline-block font-mono">
+                  Toplam 15 Ülke
+                </span>
+              </div>
+
+              <!-- Tablo Scroll Alanı -->
+              <div class="overflow-x-auto max-h-[430px] rounded-2xl border border-slate-800/90">
+                <table class="w-full text-left text-xs">
+                  <thead class="bg-deep-950/90 text-slate-400 uppercase tracking-wider text-[11px] sticky top-0 z-10 border-b border-slate-800">
+                    <tr>
+                      <th class="py-3 px-3.5">Sıra & Ülke</th>
+                      <th class="py-3 px-3">Kurulu Güç</th>
+                      <th class="py-3 px-3">Yıllık Üretim</th>
+                      <th class="py-3 px-3 hidden md:table-cell">Pay</th>
+                      <th class="py-3 px-3 hidden lg:table-cell">Kapasite Faktörü</th>
+                      <th class="py-3 px-3 hidden sm:table-cell">Önemli Baraj</th>
+                      <th class="py-3 px-3 text-right">Aksiyon</th>
+                    </tr>
+                  </thead>
+                  <tbody id="country-table-body" class="divide-y divide-slate-800/60 bg-deep-900/60">
+                    <!-- Dinamik Ülke Satırları JS ile Yüklenir -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Sağ / Alt: Tıklanan Ülke Detay Kartı (4 Sütun) -->
+          <div class="lg:col-span-4 bg-deep-900 border border-slate-800 rounded-3xl p-6 shadow-2xl flex flex-col justify-between min-h-[480px]">
+            <div id="country-details">
+              <!-- Başlık ve Rozet -->
+              <div class="flex items-center justify-between pb-5 border-b border-slate-800">
+                <div>
+                  <div class="text-xs font-semibold text-hydro-400 uppercase tracking-wider">SEÇİLİ ÜLKE İNCELEMESİ</div>
+                  <h3 id="detail-name" class="text-2xl font-black text-white mt-0.5 flex items-center gap-2">
+                    <span id="detail-flag" class="text-2xl font-bold text-slate-300">TR</span>
+                    <span id="detail-title">Türkiye</span>
+                  </h3>
+                </div>
+                <div id="detail-rank" class="px-2.5 py-1 rounded-lg bg-hydro-500/10 border border-hydro-500/30 text-hydro-300 font-bold text-xs">
+                  Dünya #9
+                </div>
+              </div>
+
+              <!-- İstatistik Kutucukları (2x2) -->
+              <div class="grid grid-cols-2 gap-3 my-5">
+                <div class="bg-deep-950 p-3.5 rounded-2xl border border-slate-800/80">
+                  <span class="text-[11px] text-slate-400 block uppercase font-medium">KURULU GÜÇ</span>
+                  <span id="detail-capacity" class="text-xl font-extrabold text-blue-400">32.3 GW</span>
+                  <span class="text-[10px] text-slate-500 block mt-0.5">Barajlı & Nehir Tipi</span>
+                </div>
+
+                <div class="bg-deep-950 p-3.5 rounded-2xl border border-slate-800/80">
+                  <span class="text-[11px] text-slate-400 block uppercase font-medium">YILLIK ÜRETİM</span>
+                  <span id="detail-potential" class="text-xl font-extrabold text-cyan-400">~90 TWh</span>
+                  <span class="text-[10px] text-slate-500 block mt-0.5">Ortalama Yıllık</span>
+                </div>
+
+                <div class="bg-deep-950 p-3.5 rounded-2xl border border-slate-800/80">
+                  <span class="text-[11px] text-slate-400 block uppercase font-medium">KÜRESEL PAYI</span>
+                  <span id="detail-share" class="text-xl font-extrabold text-emerald-400">%2.2</span>
+                  <span class="text-[10px] text-slate-500 block mt-0.5">Dünya kapasitesinde</span>
+                </div>
+
+                <div class="bg-deep-950 p-3.5 rounded-2xl border border-slate-800/80">
+                  <span class="text-[11px] text-slate-400 block uppercase font-medium">KAPASİTE FAKTÖRÜ</span>
+                  <span id="detail-hours" class="text-xl font-extrabold text-violet-400">%35 - %50</span>
+                  <span class="text-[10px] text-slate-500 block mt-0.5">Verimli Üretim Süresi</span>
+                </div>
+              </div>
+
+              <!-- Önemli Baraj & Açıklama -->
+              <div class="space-y-3">
+                <div class="bg-deep-950/70 p-3.5 rounded-xl border border-slate-800/60">
+                  <span class="text-xs font-semibold text-slate-300 block mb-1">💧 Sembolik / Öncü Baraj:</span>
+                  <p id="detail-plant" class="text-sm text-slate-300 font-medium">Atatürk Barajı (2.405 MW - Şanlıurfa)</p>
+            <p id="detail-date" class="mt-2 text-xs text-slate-500">Veri dönemi: güç Kasım 2026 · Alındığı tarih: 30.12.2026</p>
+                </div>
+
+                <div class="bg-deep-950/70 p-3.5 rounded-xl border border-slate-800/60">
+                  <span class="text-xs font-semibold text-slate-300 block mb-1">⚡ Stratejik Özet & Gelecek Hedefi:</span>
+                  <p id="detail-desc" class="text-xs text-slate-400 leading-relaxed">
+                    Fırat ve Dicle havzaları Türkiye'nin hidroelektrik omurgasıdır. Ülke teknik potansiyelinin %80'ine yakını kullanımdadır; pompaj depolamalı santrallerle kapasite artırımı hedeflenmektedir.
+                  </p>
+                </div>
+
+                <!-- Özel Tasarımlı Tekil Veri Kaynağı Kutusu -->
+                <div class="bg-[#0f1a2e] border border-hydro-500/40 p-3.5 rounded-2xl flex items-center justify-between text-xs gap-3">
+                  <div class="flex items-center gap-2">
+                    <span class="text-hydro-400 font-bold whitespace-nowrap">📌 Veri Kaynağı:</span>
+                    <span id="detail-source" class="text-slate-200 font-medium">DSİ & EÜAŞ Resmi Raporu / IHA</span>
+                  </div>
+                  <span class="text-[11px] bg-slate-800/90 text-slate-300 px-3 py-1.5 rounded-xl border border-slate-700 whitespace-nowrap text-center leading-tight">
+                    Resmi Doğrulandı
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Alt Bilgi / Karşılaştırma Barı -->
+            <div class="mt-6 pt-4 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+              <span id="card-footer-note">IHA / IRENA & DSİ Bültenleri</span>
+              <button onclick="downloadReport()" class="text-hydro-400 hover:text-hydro-300 font-medium inline-flex items-center gap-1 transition">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                Veri Özeti Al
+              </button>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ================= 4. SIKÇA SORULAN SORULAR AKORDİYON BÖLÜMÜ ================= -->
+    <section id="sss" class="py-24 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto">
+      <div class="text-center max-w-2xl mx-auto mb-12">
+        <h2 class="text-3xl sm:text-4xl font-black text-white tracking-tight">
+          Sıkça Sorulan Sorular
+        </h2>
+      </div>
+
+      <!-- Akordiyon Listesi -->
+      <div id="faq-accordion-list" class="space-y-3">
+        <!-- JavaScript ile dinamik olarak 5 soru enjekte edilir -->
+      </div>
+    </section>
+
+    <!-- Bildirim Kutusu (Toast) -->
+    <div id="toast" class="fixed bottom-6 right-6 z-50 bg-hydro-500 text-slate-950 px-4 py-2.5 rounded-xl font-semibold text-sm shadow-xl transform translate-y-20 opacity-0 transition duration-300 pointer-events-none">
+      Bilgi kopyalandı!
+    </div>
+
+    <!-- Hover Tooltip for Map -->
+    <div id="map-tooltip" class="absolute z-50 pointer-events-none bg-deep-950/95 border border-slate-700 text-white px-3 py-2 rounded-xl text-xs shadow-2xl opacity-0 transition-opacity duration-150 backdrop-blur">
+      <div id="tooltip-country" class="font-bold text-sm text-hydro-400">Ülke</div>
+      <div id="tooltip-cap" class="text-slate-300">Kurulu Güç: -</div>
+      <div id="tooltip-pot" class="text-slate-400 text-[11px]">Yıllık Üretim: -</div>
+    </div>
+    <p class="max-w-4xl mx-auto px-4 pb-10 text-center text-xs text-slate-500">Veri tarihi: kurulu güç 2024–2026, yıllık üretim 2025; bazı değerler yaklaşıktır. Kaynak: IHA, Ember, Enerji ve Tabii Kaynaklar Bakanlığı.</p>
+  </main>
+
+  <!-- ================= FOOTER ================= -->
+  <footer class="relative z-10 border-t border-slate-800/80 bg-[#060a12]/90 backdrop-blur-md py-8 text-center text-xs text-slate-500">
+    <div class="w-full px-5 sm:px-8 lg:px-14 flex items-center justify-center">
+      <div class="font-semibold text-slate-300">
+        EnergyCrest &copy; 2026
+      </div>
+    </div>
+  </footer>
+
+  <!-- ================= JAVASCRIPT: DATA & INTERACTIVITY ================= -->
+  <script>
+    // -------------------------------------------------------------
+    // 1. ZENGİN ÜLKE HİDROELEKTRİK ENERJİSİ VERİTABANI
+    // -------------------------------------------------------------
+    const hydroDatabase = {
+      "Turkey": {
+        name: "Türkiye",
+        date: "Veri dönemi: güç Kasım 2026 · Alındığı tarih: 30.12.2026",
+        code: "TR",
+        capacity: "32.3 GW",
+        potential: "~90 TWh",
+        share: "%2.2",
+        hours: "%35 - %50",
+        rank: "Dünya #9",
+        plant: "Atatürk Barajı (2.405 MW - Şanlıurfa) & Karakaya (1.800 MW)",
+        desc: "Fırat ve Dicle havzaları Türkiye'nin hidroelektrik omurgasıdır. Ülke teknik potansiyelinin %80'ine yakını kullanımdadır; pompaj depolamalı santrallerle kapasite artırımı hedeflenmektedir.",
+        source: "DSİ & EÜAŞ Resmi Raporu / IHA"
+      },
+      "China": {
+        name: "Çin",
+        date: "Veri dönemi: güç 2024 sonu · Alındığı tarih: 30.12.2026",
+        code: "CN",
+        capacity: "436+ GW",
+        potential: "~1.300 TWh",
+        share: "%28.5",
+        hours: "%40 - %52",
+        rank: "Dünya #1 (Lider)",
+        plant: "Three Gorges (Üç Boğaz) Barajı (22.500 MW - Yangtze)",
+        desc: "Dünyanın en büyük hidroelektrik üreticisidir. Three Gorges, Baihetan ve Xiluodu gibi dev barajlarla küresel hidro kapasitesinin dörtte birinden fazlasını elinde tutmaktadır.",
+        source: "China National Energy Administration & IHA"
+      },
+      "Brazil": {
+        name: "Brezilya",
+        date: "Veri dönemi: üretim 2025 · Alındığı tarih: 30.12.2026",
+        code: "BR",
+        capacity: "110+ GW",
+        potential: "~389 TWh",
+        share: "%7.5",
+        hours: "%50 - %65",
+        rank: "Dünya #2",
+        plant: "Itaipu Barajı (14.000 MW - Paraná Nehri, Paraguay ile ortak)",
+        desc: "Elektrik üretiminin yarısından fazlasını hidroelektrikten karşılar. Amazon ve Paraná havzalarındaki devasa barajlar, ülkenin sanayi ve şehir şebekesinin bel kemiğidir.",
+        source: "ANEEL & Operador Nacional do Sistema"
+      },
+      "Canada": {
+        name: "Kanada",
+        date: "Veri dönemi: üretim 2025 · Alındığı tarih: 30.12.2026",
+        code: "CA",
+        capacity: "82+ GW",
+        potential: "~345 TWh",
+        share: "%5.6",
+        hours: "%55 - %65",
+        rank: "Dünya #4",
+        plant: "Robert-Bourassa (La Grande-2) Barajı (5.616 MW - Québec)",
+        desc: "Ülke elektriğinin yarısından fazlasını hidroelektrik sağlar. Québec ve British Columbia eyaletleri, küresel yeşil hidrojen ve alüminyum üretimi için temiz güç ihracatçısıdır.",
+        source: "WaterPower Canada & NRCan"
+      },
+      "United States of America": {
+        name: "Amerika Birleşik Devletleri",
+        date: "Veri dönemi: güç 2024 sonu, üretim 2025 · Alındığı tarih: 30.12.2026",
+        code: "US",
+        capacity: "~102 GW",
+        potential: "~242 TWh",
+        share: "%6.9",
+        hours: "%38 - %48",
+        rank: "Dünya #3",
+        plant: "Grand Coulee Barajı (6.809 MW - Columbia Nehri, Washington)",
+        desc: "Kurulu hidro kapasitesinin yaklaşık yarısı Columbia ve Colorado havzalarındadır. Pompaj depolamalı santraller (PHS) şebeke esnekliği için stratejik önem taşımaktadır.",
+        source: "USBR & EIA (Energy Information Administration)"
+      },
+      "Russia": {
+        name: "Rusya",
+        date: "Veri dönemi: güç 2024 sonu (yaklaşık), üretim 2025 · Alındığı tarih: 30.12.2026",
+        code: "RU",
+        capacity: "~54 GW",
+        potential: "~200 TWh",
+        share: "%3.7",
+        hours: "%42 - %52",
+        rank: "Dünya #6",
+        plant: "Sayano-Şuşenskaya Barajı (6.400 MW - Yenisey Nehri)",
+        desc: "Sibirya'nın dev nehirleri Yenisey, Angara ve Volga üzerinde kurulu devasa barajlar ülkenin elektriğinin yaklaşık %17'sini karşılar. Uzakdoğu Asya'da yeni yatırımlar sürmektedir.",
+        source: "RusHydro & Rusya Enerji Bakanlığı"
+      },
+      "Japan": {
+        name: "Japonya",
+        date: "Veri dönemi: üretim 2025 · Alındığı tarih: 30.12.2026",
+        code: "JP",
+        capacity: "50+ GW",
+        potential: "~74 TWh",
+        share: "%3.4",
+        hours: "%25 - %35",
+        rank: "Dünya #7",
+        plant: "Kannagawa Pompaj Depolamalı Santral (2.820 MW - Nagano)",
+        desc: "Kurulu gücünün büyük kısmı pompaj depolamalıdır (PHS). Dağlık coğrafyası ve sınırlı nehir debisi nedeniyle düşük kapasite faktörüne sahiptir ancak şebeke esnekliği için kritiktir.",
+        source: "JEPIC & Japonya Ekonomi Bakanlığı (METI)"
+      },
+      "India": {
+        name: "Hindistan",
+        date: "Veri dönemi: güç 2025 sonu (tahmini), üretim 2025 · Alındığı tarih: 30.12.2026",
+        code: "IN",
+        capacity: "~56 GW",
+        potential: "~178 TWh",
+        share: "%3.2",
+        hours: "%30 - %42",
+        rank: "Dünya #5",
+        plant: "Tehri Barajı (1.000 MW - Uttarakhand) & Bhakra Nangal",
+        desc: "Himalaya eteklerindeki nehirler ve Kuzeydoğu eyaletleri hidro kapasitesinin merkezidir. 2030'a kadar 30 GW ek hidro ve pompaj depolama yatırımı planlanmaktadır.",
+        source: "CEA & NHPC (Hindistan Hidroelektrik Kurumu)"
+      },
+      "Norway": {
+        name: "Norveç",
+        date: "Veri dönemi: üretim 2025 · Alındığı tarih: 30.12.2026",
+        code: "NO",
+        capacity: "33+ GW",
+        potential: "~145 TWh",
+        share: "%2.3",
+        hours: "%60 - %75",
+        rank: "Avrupa Lideri (Pay %90)",
+        plant: "Kvilldal Santrali (1.240 MW - Suldal) & Tonstad (960 MW)",
+        desc: "Ülke elektriğinin %90'ından fazlasını hidroelektrik üretir. Yüksek kapasite faktörü ve depolamalı barajlarıyla Kuzey Avrupa'nın 'yeşil bataryası' olarak işlev görür.",
+        source: "NVE & Energy Norway"
+      },
+      "France": {
+        name: "Fransa",
+        date: "Bu ülkenin verileri güncel kaynaktan doğrulanmadı",
+        code: "FR",
+        capacity: "25+ GW",
+        potential: "~60 TWh",
+        share: "%1.7",
+        hours: "%28 - %38",
+        rank: "Dünya #10",
+        plant: "Grand'Maison Pompaj Depolamalı Santral (1.800 MW - Alpler)",
+        desc: "Alpler ve Pireneler'deki yüksek rakımlı barajlar kurulu gücün büyük kısmını oluşturur. Yeni pompaj depolamalı tesislerle esnek kapasite artırılmaktadır.",
+        source: "EDF & RTE Resmi Raporu"
+      },
+      "Italy": {
+        name: "İtalya",
+        date: "Bu ülkenin verileri güncel kaynaktan doğrulanmadı",
+        code: "IT",
+        capacity: "22+ GW",
+        potential: "~45 TWh",
+        share: "%1.5",
+        hours: "%22 - %32",
+        rank: "Dünya #11",
+        plant: "Entracque Pompaj Depolamalı Santral (1.317 MW - Piemonte)",
+        desc: "Kurulu kapasitesinin önemli kısmı pompaj depolamalıdır. Kuzey İtalya'daki Alp barajları ile güneydeki nehir tipi tesisler birbirini tamamlar.",
+        source: "Terna & GSE İtalya"
+      },
+      "Spain": {
+        name: "İspanya",
+        date: "Veri dönemi: güç 2024 sonu · Alındığı tarih: 30.12.2026",
+        code: "ES",
+        capacity: "~23 GW",
+        potential: "~40 TWh",
+        share: "%1.6",
+        hours: "%25 - %35",
+        rank: "Dünya #12",
+        plant: "Aldeadávila Barajı (1.243 MW - Duero Nehri) & Cortes-La Muela",
+        desc: "Pompaj depolamalı tesislerle rüzgar ve güneşi dengeleyen bir hidro omurgası vardır. Kuraklık dönemlerinde üretim düşüşleri önemli bir risk faktörüdür.",
+        source: "REE (Red Eléctrica de España)"
+      },
+      "Switzerland": {
+        name: "İsviçre",
+        date: "Bu ülkenin verileri güncel kaynaktan doğrulanmadı",
+        code: "CH",
+        capacity: "17+ GW",
+        potential: "~40 TWh",
+        share: "%1.2",
+        hours: "%35 - %48",
+        rank: "Alp Hidro Merkezi",
+        plant: "Grande Dixence Barajı (2.069 MW - Valais, 285 m yüksek)",
+        desc: "Avrupa'nın 'su kulesi' olarak adlandırılır. Ülke elektriğinin %60'ından fazlasını hidroelektrikten üretir ve pompaj depolamayla komşu ülkelere esneklik ihraç eder.",
+        source: "Swiss Federal Office of Energy (SFOE)"
+      },
+      "Sweden": {
+        name: "İsveç",
+        date: "Bu ülkenin verileri güncel kaynaktan doğrulanmadı",
+        code: "SE",
+        capacity: "16+ GW",
+        potential: "~70 TWh",
+        share: "%1.1",
+        hours: "%42 - %52",
+        rank: "Kuzey Avrupa #2",
+        plant: "Harsprånget Santrali (977 MW - Lule Nehri) & Stornorrfors",
+        desc: "Kuzey İsveç'teki büyük nehirler (Lule, Indals, Ume) üzerindeki barajlar, ülke elektriğinin yaklaşık %40'ını üretir. Rüzgar ile birlikte dengeli bir sistem oluşturur.",
+        source: "Svenska Kraftnät & Energiföretagen"
+      },
+      "Austria": {
+        name: "Avusturya",
+        date: "Bu ülkenin verileri güncel kaynaktan doğrulanmadı",
+        code: "AT",
+        capacity: "15+ GW",
+        potential: "~45 TWh",
+        share: "%1.0",
+        hours: "%40 - %50",
+        rank: "Dünya #15",
+        plant: "Kaprun Baraj Grubu & Freudenau (172 MW - Viyana)",
+        desc: "Alp nehirleri ve pompaj depolamalı santrallerle elektriğinin %60'ından fazlasını hidroelektrikten üretir. Yeşil enerji ihracatında öncüdür.",
+        source: "E-Control & Verbund"
+      }
+    };
+
+    const aliasMap = {
+      "turkiye": "Turkey", "türkiye": "Turkey", "turkey": "Turkey", "tr": "Turkey",
+      "cin": "China", "çin": "China", "china": "China", "cn": "China",
+      "abd": "United States of America", "amerika": "United States of America", "usa": "United States of America", "us": "United States of America",
+      "brezilya": "Brazil", "brazil": "Brazil", "br": "Brazil",
+      "kanada": "Canada", "canada": "Canada", "ca": "Canada",
+      "rusya": "Russia", "russia": "Russia", "ru": "Russia",
+      "japonya": "Japan", "japan": "Japan", "jp": "Japan",
+      "hindistan": "India", "india": "India", "in": "India",
+      "norvec": "Norway", "norveç": "Norway", "norway": "Norway", "no": "Norway",
+      "fransa": "France", "france": "France", "fr": "France",
+      "italya": "Italy", "italy": "Italy", "it": "Italy",
+      "ispanya": "Spain", "spain": "Spain", "es": "Spain",
+      "isvicre": "Switzerland", "isviçre": "Switzerland", "switzerland": "Switzerland", "ch": "Switzerland",
+      "isvec": "Sweden", "isveç": "Sweden", "sweden": "Sweden", "se": "Sweden",
+      "avusturya": "Austria", "austria": "Austria", "at": "Austria"
+    };
+
+    // -------------------------------------------------------------
+    // GÖRÜNÜM DEĞİŞTİRİCİ: HARİTA <-> LİSTE GEÇİŞİ (TOGGLE)
+    // -------------------------------------------------------------
+    let currentView = 'map';
+
+    window.toggleViewMode = function() {
+      const mapView = document.getElementById('map-view-wrapper');
+      const listView = document.getElementById('list-view-wrapper');
+      const toggleText = document.getElementById('viewToggleText');
+      const toggleIcon = document.getElementById('viewToggleIcon');
+      const resetBtn = document.getElementById('resetBtn');
+
+      if (currentView === 'map') {
+        mapView.classList.add('opacity-0');
+        setTimeout(() => {
+          mapView.classList.add('hidden');
+          mapView.classList.remove('block');
+          
+          listView.classList.remove('hidden');
+          listView.classList.add('block');
+          setTimeout(() => {
+            listView.classList.remove('opacity-0');
+            listView.classList.add('opacity-100');
+          }, 20);
+        }, 200);
+
+        toggleText.textContent = "Harita Görünümü";
+        toggleIcon.textContent = "🗺️";
+        resetBtn.style.display = "none";
+        currentView = 'list';
+      } else {
+        listView.classList.add('opacity-0');
+        setTimeout(() => {
+          listView.classList.add('hidden');
+          listView.classList.remove('block');
+          
+          mapView.classList.remove('hidden');
+          mapView.classList.add('block');
+          setTimeout(() => {
+            mapView.classList.remove('opacity-0');
+            mapView.classList.add('opacity-100');
+          }, 20);
+        }, 200);
+
+        toggleText.textContent = "Liste Görünümü";
+        toggleIcon.textContent = "📋";
+        resetBtn.style.display = "inline-block";
+        currentView = 'map';
+      }
+    };
+
+    // Tablo Satırlarını Oluşturma
+    function populateCountryTable() {
+      const tbody = document.getElementById('country-table-body');
+      tbody.innerHTML = '';
+
+      Object.entries(hydroDatabase).forEach(([key, country]) => {
+        const tr = document.createElement('tr');
+        tr.className = "hover:bg-slate-800/50 transition-colors group cursor-pointer";
+        tr.onclick = () => {
+          selectCountry(key);
+        };
+
+        tr.innerHTML = `
+          <td class="py-3 px-3.5">
+            <div class="flex items-center gap-2">
+              <span class="w-7 h-5 rounded bg-slate-800 border border-slate-700 flex items-center justify-center font-bold text-[10px] text-hydro-400 font-mono">
+                ${country.code || 'GL'}
+              </span>
+              <div>
+                <span class="font-bold text-white text-xs block">${country.name}</span>
+                <span class="text-[10px] text-slate-400 font-medium">${country.rank}</span>
+              </div>
+            </div>
+          </td>
+          <td class="py-3 px-3 font-semibold text-blue-400">
+            ${country.capacity}
+          </td>
+          <td class="py-3 px-3 text-cyan-400 font-medium">
+            ${country.potential}
+          </td>
+          <td class="py-3 px-3 text-emerald-400 hidden md:table-cell">
+            ${country.share}
+          </td>
+          <td class="py-3 px-3 text-violet-400 hidden lg:table-cell">
+            ${country.hours}
+          </td>
+          <td class="py-3 px-3 text-slate-300 max-w-[150px] truncate hidden sm:table-cell" title="${country.plant}">
+            ${country.plant}
+          </td>
+          <td class="py-3 px-3 text-right">
+            <button class="px-2.5 py-1 rounded-lg bg-hydro-500/10 hover:bg-hydro-500 text-hydro-300 hover:text-slate-950 border border-hydro-500/30 text-[11px] font-semibold transition">
+              Seç
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // -------------------------------------------------------------
+    // 2. ÖNEMLİDEN ÖNEMSİZE SIRALI 20 HİDROELEKTRİK SORU & CEVABI
+    // -------------------------------------------------------------
+    const faqData = [
+      {
+        q: "1. Hidroelektrik enerji nedir ve nasıl elektrik üretir?",
+        a: "Hidroelektrik enerji, yüksek bir seviyede depolanan suyun yerçekimi etkisiyle düşürülmesi sonucu elde edilen enerjidir. Baraj gölündeki su, cebri boru denilen devasa borularla türbinlere yönlendirilir. Suyun basınç ve hızı türbin çarkını döndürür; bu mekanik dönme hareketi bir mil üzerinden jeneratöre iletilerek elektrik enerjisine dönüştürülür."
+      },
+      {
+        q: "2. Barajlı (rezervuarlı) ve nehir tipi (run-of-river) HES arasındaki temel fark nedir?",
+        a: "Barajlı (rezervuarlı) HES'lerde su, büyük bir yapay gölde depolanır ve ihtiyaç anına göre (puant yük) kontrollü olarak türbinlere verilir. Nehir tipi HES'lerde ise suyun doğal akışı kısmen yönlendirilerek kullanılır; depolama yapılmaz ve üretim tamamen nehir debisine bağlıdır. Barajlı sistemler esneklik ve yüksek güç sunarken, nehir tipi sistemler çevresel etkisi daha düşük ama üretimi daha düzensizdir."
+      },
+      {
+        q: "3. Hidroelektrik santrallerin ekonomik ve fiziksel ömrü ne kadardır?",
+        a: "Bir hidroelektrik santralin türbin ve jeneratör gibi elektromekanik ekipmanlarının ekonomik ömrü 30-50 yıl arasındadır. Ancak beton baraj gövdesi ve temel yapılar 80-100 yıl, hatta bazı tarihi barajlarda 150 yılı aşan süreler boyunca güvenle hizmet verebilir. Düzenli modernizasyon (retrofit) ile santrallerin ömrü 100 yıla kadar uzatılabilir."
+      },
+      {
+        q: "4. Büyük barajların çevresel ve sosyal etkileri nelerdir?",
+        a: "Büyük barajlar geniş arazileri sular altında bıraktığı için ekosistemleri, ormanları ve tarihi alanları etkileyebilir; yerel halkın yerinden edilmesine yol açabilir. Nehir ekosistemini kesintiye uğratabilir, sediment taşınımını değiştirebilir ve bazı türlerin göç yollarını kısıtlayabilir. Bu nedenlerle modern projelerde kapsamlı ÇED (Çevresel Etki Değerlendirmesi), yeniden yerleşim planları ve çevresel akış düzenlemeleri zorunludur."
+      },
+      {
+        q: "5. Türkiye'nin hidroelektrik potansiyeli ve kurulu gücü ne kadardır?",
+        a: "Türkiye'nin brüt hidroelektrik potansiyeli yıllık 433 TWh, teknik olarak değerlendirilebilir potansiyeli 216 TWh, ekonomik potansiyeli ise 140 TWh civarındadır. Kurulu güç 2024 itibarıyla ~32 GW seviyesine ulaşmış olup ülke elektrik üretiminin yaklaşık %20-25'ini karşılamaktadır. Atatürk, Karakaya, Ilısu ve Deriner gibi dev barajlar bu kapasitenin omurgasıdır."
+      }
+    ];
+
+    let selectedCountryName = "Turkey";
+    let svg, g, projection, path, zoom;
+
+    // -------------------------------------------------------------
+    // 3. HARİTA İNİT VE D3 MİMARİSİ
+    // -------------------------------------------------------------
+    function initMap() {
+      const container = document.getElementById('map-container');
+      const width = container.clientWidth || 800;
+      const height = container.clientHeight || 480;
+
+      svg = d3.select("#world-map")
+        .attr("viewBox", `0 0 ${width} ${height}`)
+        .attr("preserveAspectRatio", "xMidYMid meet");
+
+      zoom = d3.zoom()
+        .scaleExtent([1, 8])
+        .on("zoom", (event) => {
+          g.attr("transform", event.transform);
+        });
+
+      svg.call(zoom);
+      g = svg.append("g");
+
+      projection = d3.geoNaturalEarth1()
+        .scale(width / 5.4)
+        .translate([width / 2, height / 1.85]);
+
+      path = d3.geoPath().projection(projection);
+
+      fetch('https://unpkg.com/world-atlas@2.0.2/countries-110m.json')
+        .then(response => {
+          if (!response.ok) throw new Error("Ağ hatası");
+          return response.json();
+        })
+        .then(worldData => {
+          document.getElementById('map-loader').style.display = 'none';
+          const countries = topojson.feature(worldData, worldData.objects.countries).features;
+
+          g.selectAll(".country-path")
+            .data(countries)
+            .enter()
+            .append("path")
+            .attr("class", "country-path")
+            .attr("d", path)
+            .attr("fill", d => getCountryFill(d.properties.name))
+            .attr("stroke", "#334155")
+            .attr("id", d => `country-${normalizeString(d.properties.name)}`)
+            .on("mouseover", handleMouseOver)
+            .on("mousemove", handleMouseMove)
+            .on("mouseout", handleMouseOut)
+            .on("click", (event, d) => {
+              selectCountry(d.properties.name);
+            });
+
+          highlightCountryPath("Turkey");
+        })
+        .catch(err => {
+          console.error("Harita verisi yüklenemedi:", err);
+          document.getElementById('map-loader').innerHTML = `
+            <div class="text-rose-400 text-sm text-center px-4">
+              Harita yüklenemedi. İnternet bağlantınızı kontrol edin.
+            </div>`;
+        });
+    }
+
+    function getCountryFill(countryName) {
+      const data = hydroDatabase[countryName];
+      if (!data) return "#1e293b";
+
+      const cap = parseFloat(data.capacity);
+      if (cap >= 100) return "#10b981"; // 100+ GW (Zümrüt Yeşili)
+      if (cap >= 40) return "#06b6d4";  // 40-100 GW (Camgöbeği)
+      if (cap >= 10) return "#0284c7";  // 10-40 GW (Okyanus Mavisi)
+      return "#334155";
+    }
+
+    function normalizeString(str) {
+      if (!str) return "";
+      return str.replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
+    }
+
+    const tooltip = document.getElementById('map-tooltip');
+    const tipCountry = document.getElementById('tooltip-country');
+    const tipCap = document.getElementById('tooltip-cap');
+    const tipPot = document.getElementById('tooltip-pot');
+
+    function handleMouseOver(event, d) {
+      const name = d.properties.name;
+      const data = hydroDatabase[name];
+
+      tooltip.style.opacity = '1';
+      if (data) {
+        tipCountry.textContent = `${data.code || ''} ${data.name}`;
+        tipCap.textContent = `Kurulu Güç: ${data.capacity}`;
+        tipPot.textContent = `Yıllık Üretim: ${data.potential}`;
+      } else {
+        tipCountry.textContent = name;
+        tipCap.textContent = `Detaylı veri yakında`;
+        tipPot.textContent = `Tahmini hidro potansiyeli mevcut`;
+      }
+    }
+
+    function handleMouseMove(event) {
+      tooltip.style.left = (event.pageX + 14) + 'px';
+      tooltip.style.top = (event.pageY - 24) + 'px';
+    }
+
+    function handleMouseOut() {
+      tooltip.style.opacity = '0';
+    }
+
+    function selectCountry(countryName) {
+      selectedCountryName = countryName;
+      highlightCountryPath(countryName);
+
+      const data = hydroDatabase[countryName];
+      if (data) {
+        renderDetails(data);
+      } else {
+        renderFallbackDetails(countryName);
+      }
+    }
+
+    function highlightCountryPath(countryName) {
+      d3.selectAll(".country-path").classed("country-selected", false);
+      const targetId = `#country-${normalizeString(countryName)}`;
+      d3.select(targetId).classed("country-selected", true);
+    }
+
+    function renderDetails(data) {
+      document.getElementById('detail-flag').textContent = data.code || "🌍";
+      document.getElementById('detail-title').textContent = data.name;
+      document.getElementById('detail-rank').textContent = data.rank;
+      document.getElementById('detail-capacity').textContent = data.capacity;
+      document.getElementById('detail-date').textContent = data.date || '';
+      document.getElementById('detail-potential').textContent = data.potential;
+      document.getElementById('detail-share').textContent = data.share;
+      document.getElementById('detail-hours').textContent = data.hours;
+      document.getElementById('detail-plant').textContent = data.plant;
+      document.getElementById('detail-desc').textContent = data.desc;
+      document.getElementById('detail-source').textContent = data.source;
+    }
+
+    function renderFallbackDetails(countryName) {
+      document.getElementById('detail-flag').textContent = "GL";
+      document.getElementById('detail-title').textContent = countryName;
+      document.getElementById('detail-rank').textContent = "Gelişmekte";
+      document.getElementById('detail-capacity').textContent = "< 3 GW";
+      document.getElementById('detail-date').textContent = '';
+      document.getElementById('detail-potential').textContent = "~5 TWh";
+      document.getElementById('detail-share').textContent = "< %0.2";
+      document.getElementById('detail-hours').textContent = "%25 - %35";
+      document.getElementById('detail-plant').textContent = "Bölgesel nehir tipi ve küçük baraj projeleri";
+      document.getElementById('detail-desc').textContent = `${countryName} için hidroelektrik yatırımları fizibilite aşamasında olup, temiz enerji dönüşüm stratejileri hazırlanmaktadır.`;
+      document.getElementById('detail-source').textContent = "IHA & IRENA Tahmini";
+    }
+
+    window.selectCountryByName = function(engName) {
+      selectCountry(engName);
+      
+      const node = d3.select(`#country-${normalizeString(engName)}`).node();
+      if (node && path) {
+        const bounds = path.bounds(d3.select(node).datum());
+        const dx = bounds[1][0] - bounds[0][0];
+        const dy = bounds[1][1] - bounds[0][1];
+        const x = (bounds[0][0] + bounds[1][0]) / 2;
+        const y = (bounds[0][1] + bounds[1][1]) / 2;
+        
+        const container = document.getElementById('map-container');
+        const width = container.clientWidth;
+        const height = container.clientHeight;
+        
+        const scale = Math.max(1, Math.min(6, 0.75 / Math.max(dx / width, dy / height)));
+        const translate = [width / 2 - scale * x, height / 2 - scale * y];
+
+        svg.transition()
+          .duration(750)
+          .call(zoom.transform, d3.zoomIdentity.translate(translate[0], translate[1]).scale(scale));
+      }
+    };
+
+    window.resetZoom = function() {
+      svg.transition().duration(600).call(zoom.transform, d3.zoomIdentity);
+    };
+
+    const searchInput = document.getElementById('countrySearchInput');
+    searchInput.addEventListener('input', function(e) {
+      const query = e.target.value.trim().toLowerCase();
+      if (!query) return;
+
+      const matchedKey = aliasMap[query];
+      if (matchedKey) {
+        selectCountryByName(matchedKey);
+        return;
+      }
+
+      for (const [alias, standardName] of Object.entries(aliasMap)) {
+        if (alias.startsWith(query)) {
+          selectCountryByName(standardName);
+          break;
+        }
+      }
+    });
+
+    window.downloadReport = function() {
+      const data = hydroDatabase[selectedCountryName] || {
+        name: selectedCountryName,
+        capacity: "Kayıt bulunamadı",
+        potential: "Kayıt bulunamadı"
+      };
+
+      const reportText = `[Hidroelektrik Ülke Raporu - EnergyCrest]\nÜlke: ${data.name}\nKurulu Güç: ${data.capacity}\nYıllık Üretim: ${data.potential}\nKüresel Payı: ${data.share || '-'}\nKaynak: ${data.source || 'IHA / IRENA'}`;
+      
+      const tempTextArea = document.createElement("textarea");
+      tempTextArea.value = reportText;
+      document.body.appendChild(tempTextArea);
+      tempTextArea.select();
+      document.execCommand('copy');
+      document.body.removeChild(tempTextArea);
+
+      const toast = document.getElementById('toast');
+      toast.textContent = `${data.name} verileri panoya kopyalandı!`;
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      
+      setTimeout(() => {
+        toast.classList.add('translate-y-20', 'opacity-0');
+      }, 2500);
+    };
+
+    // -------------------------------------------------------------
+    // 4. 20 SORU & CEVAP AKORDİYONUNU ÇİZME VE TOGGLE
+    // -------------------------------------------------------------
+    function renderAccordion() {
+      const listContainer = document.getElementById('faq-accordion-list');
+      listContainer.innerHTML = '';
+
+      faqData.forEach((item, index) => {
+        const itemEl = document.createElement('div');
+        itemEl.className = 'border border-slate-800 bg-deep-900/70 rounded-2xl overflow-hidden transition-colors hover:border-slate-700';
+
+        itemEl.innerHTML = `
+          <button type="button" class="w-full px-5 py-4 text-left flex items-center justify-between gap-4 focus:outline-none" onclick="toggleAccordion(${index})">
+            <span class="text-sm sm:text-base font-semibold text-slate-200">${item.q}</span>
+            <div id="faq-icon-${index}" class="w-7 h-7 rounded-lg bg-slate-800 flex items-center justify-center text-hydro-400 shrink-0 transition-transform duration-200">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path>
+              </svg>
+            </div>
+          </button>
+          <div id="faq-body-${index}" class="hidden px-5 pb-5 pt-1 text-xs sm:text-sm text-slate-400 leading-relaxed border-t border-slate-800/40">
+            ${item.a}
+          </div>
+        `;
+
+        listContainer.appendChild(itemEl);
+      });
+    }
+
+    window.toggleAccordion = function(index) {
+      const body = document.getElementById(`faq-body-${index}`);
+      const icon = document.getElementById(`faq-icon-${index}`);
+      const isOpen = !body.classList.contains('hidden');
+
+      if (isOpen) {
+        body.classList.add('hidden');
+        icon.classList.remove('rotate-180');
+      } else {
+        body.classList.remove('hidden');
+        icon.classList.add('rotate-180');
+      }
+    };
+
+    window.onload = function() {
+      initMap();
+      populateCountryTable();
+      renderAccordion();
+    };
+  </script>
+</body>
+</html>

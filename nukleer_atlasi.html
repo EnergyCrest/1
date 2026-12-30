@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nükleer Enerji Atlası | EnergyCrest</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            nuclear: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              200: '#a7f3d0',
+              300: '#6ee7b7',
+              400: '#34d399',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+              800: '#065f46',
+              900: '#064e3b',
+            },
+            deep: {
+              800: '#0f172a',
+              900: '#0b1120',
+              950: '#060a12'
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+  <!-- D3.js ve TopoJSON (İnteraktif Dünya Haritası) -->
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <script src="https://unpkg.com/topojson-client@3"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    .country-path {
+      cursor: pointer;
+      transition: fill 0.25s ease, stroke 0.25s ease, filter 0.2s ease;
+      stroke-width: 0.6px;
+    }
+    .country-path:hover {
+      filter: brightness(1.3);
+      stroke: #34d399;
+      stroke-width: 1.4px;
+    }
+    .country-selected {
+      stroke: #22d3ee !important;
+      stroke-width: 2.2px !important;
+      filter: drop-shadow(0 0 6px rgba(34, 211, 238, 0.8));
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #060a12;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #10b981;
+    }
+    .hero-glow {
+      background: radial-gradient(circle at 50% 35%, rgba(16, 185, 129, 0.16) 0%, rgba(34, 211, 238, 0.04) 45%, transparent 70%);
+    }
+    .card-glow {
+      box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5), inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+    }
+  </style>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+<style>
+    body > header, body > footer { font-family: Inter, sans-serif; }
+    /* Sağ Üst Logo Arkası Işık (Glow) Efekti */
+    .logo-glow-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .logo-glow-wrap::before {
+      content: '';
+      position: absolute;
+      inset: -6px -14px;
+      background: radial-gradient(circle, rgba(165, 243, 252, 0.55) 0%, rgba(56, 189, 248, 0.35) 35%, rgba(14, 165, 233, 0.12) 60%, transparent 78%);
+      filter: blur(12px);
+      pointer-events: none;
+      z-index: 0;
+    }
+    .logo-glow-wrap img {
+      position: relative;
+      z-index: 1;
+      filter: drop-shadow(0 0 10px rgba(165, 243, 252, 0.45));
+    }
+
+</style>
+</head>
+<body class="bg-deep-950 text-slate-100 min-h-screen flex flex-col selection:bg-nuclear-500 selection:text-slate-950">
+
+  <!-- ================= 1. STICKY NAVBAR ================= -->
+  <header class="sticky top-0 z-50 border-b border-slate-800/70 bg-[#060a12]/75 backdrop-blur-xl">
+    <div class="w-full px-5 sm:px-8 lg:px-14 h-16 flex items-center justify-between gap-4">
+      <a href="ana_sayfa.html" class="flex items-center gap-3 group shrink-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 via-cyan-500 to-amber-400 flex items-center justify-center text-slate-950 shadow-lg shadow-emerald-500/20 group-hover:scale-105 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+          </svg>
+        </div>
+        <span class="text-base sm:text-lg font-black tracking-tight text-white">EnergyCrest</span>
+      </a>
+
+      <div class="flex items-center gap-3 sm:gap-6 lg:gap-8">
+        <nav class="flex items-center gap-1 sm:gap-5 text-sm font-medium text-slate-300">
+          <!-- Güneş -->
+          <div class="relative group">
+            <button type="button" class="py-2 px-2 sm:px-2.5 rounded-lg hover:text-amber-400 hover:bg-slate-900/80 transition flex items-center gap-1">
+              <span>Güneş</span>
+              <svg class="w-3.5 h-3.5 opacity-70" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div class="invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-all duration-150 absolute left-0 top-full pt-1.5 w-44 z-50">
+              <div class="rounded-xl bg-[#0b1120] border border-slate-700/90 shadow-2xl p-1.5 flex flex-col">
+                <a href="gunes_atlasi.html" class="px-3 py-2 rounded-lg text-xs hover:bg-amber-500/15 hover:text-amber-300 transition">Atlas</a>
+                <a href="gunes_simulasyonu.html" class="px-3 py-2 rounded-lg text-xs hover:bg-amber-500/15 hover:text-amber-300 transition">Simülasyon</a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Rüzgâr -->
+          <div class="relative group">
+            <button type="button" class="py-2 px-2 sm:px-2.5 rounded-lg hover:text-cyan-400 hover:bg-slate-900/80 transition flex items-center gap-1">
+              <span>Rüzgâr</span>
+              <svg class="w-3.5 h-3.5 opacity-70" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div class="invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-all duration-150 absolute left-0 top-full pt-1.5 w-44 z-50">
+              <div class="rounded-xl bg-[#0b1120] border border-slate-700/90 shadow-2xl p-1.5 flex flex-col">
+                <a href="ruzgar_atlasi.html" class="px-3 py-2 rounded-lg text-xs hover:bg-cyan-500/15 hover:text-cyan-300 transition">Atlas</a>
+                <a href="ruzgar_simulasyonu.html" class="px-3 py-2 rounded-lg text-xs hover:bg-cyan-500/15 hover:text-cyan-300 transition">Simülasyon</a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Hidroelektrik -->
+          <div class="relative group">
+            <button type="button" class="py-2 px-2 sm:px-2.5 rounded-lg hover:text-blue-400 hover:bg-slate-900/80 transition flex items-center gap-1">
+              <span>Hidroelektrik</span>
+              <svg class="w-3.5 h-3.5 opacity-70" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div class="invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-all duration-150 absolute left-0 top-full pt-1.5 w-44 z-50">
+              <div class="rounded-xl bg-[#0b1120] border border-slate-700/90 shadow-2xl p-1.5 flex flex-col">
+                <a href="hidroelektrik_atlasi.html" class="px-3 py-2 rounded-lg text-xs hover:bg-blue-500/15 hover:text-blue-300 transition">Atlas</a>
+                <a href="hidroelektrik_simulasyonu.html" class="px-3 py-2 rounded-lg text-xs hover:bg-blue-500/15 hover:text-blue-300 transition">Simülasyon</a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Nükleer -->
+          <div class="relative group">
+            <button type="button" class="py-2 px-2 sm:px-2.5 rounded-lg hover:text-purple-400 hover:bg-slate-900/80 transition flex items-center gap-1">
+              <span>Nükleer</span>
+              <svg class="w-3.5 h-3.5 opacity-70" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div class="invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-all duration-150 absolute right-0 top-full pt-1.5 w-44 z-50">
+              <div class="rounded-xl bg-[#0b1120] border border-slate-700/90 shadow-2xl p-1.5 flex flex-col">
+                <a href="nukleer_atlasi.html" class="px-3 py-2 rounded-lg text-xs hover:bg-purple-500/15 hover:text-purple-300 transition">Atlas</a>
+                <a href="nukleer_simulasyonu.html" class="px-3 py-2 rounded-lg text-xs hover:bg-purple-500/15 hover:text-purple-300 transition">Simülasyon</a>
+              </div>
+            </div>
+          </div>
+        </nav>
+
+        <!-- SAĞ ÜST LOGO ALANI -->
+        <div class="logo-glow-wrap shrink-0 pl-2 sm:pl-4">
+          <img src="logo.png" alt="Logo" class="h-10 sm:h-12 w-auto object-contain select-none" />
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-grow">
+    <!-- ================= 2. HERO BÖLÜMÜ (TAM EKRAN) ================= -->
+    <section id="hero" class="relative min-h-[calc(100vh-4rem)] flex flex-col items-center justify-center text-center px-4 sm:px-6 lg:px-8 hero-glow overflow-hidden">
+      <!-- Arka Plan Efekt Işıkları -->
+      <div class="absolute -top-32 left-1/2 -translate-x-1/2 w-[700px] h-[400px] bg-nuclear-500/15 blur-[120px] rounded-full pointer-events-none"></div>
+      <div class="absolute bottom-10 left-1/4 w-[350px] h-[250px] bg-cyan-500/10 blur-[100px] rounded-full pointer-events-none"></div>
+
+      <div class="relative z-10 max-w-4xl mx-auto space-y-6">
+        <h1 class="text-6xl sm:text-8xl lg:text-9xl font-black text-white tracking-tight leading-none drop-shadow-sm">
+          Nükleer Enerji
+        </h1>
+
+        <p class="text-lg sm:text-2xl text-slate-300 font-light max-w-2xl mx-auto leading-relaxed">
+          Atom çekirdeğindeki fisyon gücünden doğan yüksek yoğunluklu, kesintisiz ve sıfır karbonlu baz yük elektriğini keşfedin.
+        </p>
+      </div>
+
+      <!-- Aşağı Kaydırma Göstergesi -->
+      <a href="#nedir" class="absolute bottom-8 left-1/2 -translate-x-1/2 text-slate-500 hover:text-nuclear-400 transition duration-300 flex flex-col items-center gap-1.5 text-xs font-medium">
+        <span>Aşağı Kaydır</span>
+        <svg class="w-5 h-5 animate-bounce" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path>
+        </svg>
+      </a>
+    </section>
+
+    <!-- ================= 3. NÜKLEER ENERJİ NEDİR? ================= -->
+    <section id="nedir" class="py-24 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto border-t border-slate-900 text-center">
+      <div class="max-w-3xl mx-auto">
+        <h2 class="text-3xl sm:text-5xl font-black text-white tracking-tight">
+          Nükleer Enerji Nedir?
+        </h2>
+        <p class="mt-6 text-base sm:text-xl text-slate-300 font-light leading-relaxed">
+          Nükleer enerji, Uranyum-235 gibi ağır atom çekirdeklerinin nötron bombardımanıyla parçalanması (fisyon) sonucu açığa çıkan muazzam ısı enerjisinin elektrik enerjisine dönüştürülmesidir. Reaktör çekirdeğinde elde edilen bu ısı, suyu yüksek basınçlı buhara dönüştürerek buhar türbinlerini ve jeneratörleri döndürür. Hava koşullarından bağımsız olarak 7/24 kesintisiz üretim sağlayan nükleer santraller, yaşam döngüsü boyunca en düşük karbon emisyonuna sahip baz yük enerji kaynaklarından biridir.
+        </p>
+      </div>
+    </section>
+
+    <!-- ================= 4. ETKİLEŞİMLİ KÜRESEL ATLAS ================= -->
+    <section id="dunya-haritasi" class="py-16 bg-deep-900/40 border-t border-slate-800/80">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
+        <!-- Başlık ve Kontroller -->
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+          <div>
+            <div class="inline-flex items-center gap-2 text-nuclear-400 text-xs font-semibold uppercase tracking-wider mb-1">
+              ETKİLEŞİMLİ KÜRESEL ATLAS
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-bold text-white">
+              Dünya Nükleer Enerji Kurulu Güç ve Reaktör Haritası
+            </h2>
+            <p class="text-slate-400 text-sm mt-1">
+              Haritada bir ülkeye tıklayın veya arama kutusundan seçerek kurulu güç, yıllık üretim, elektrik payı ve reaktör sayılarını inceleyin.
+            </p>
+          </div>
+
+          <!-- Arama ve Filtreleme -->
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="relative w-full sm:w-64">
+              <input type="text" id="countrySearchInput" placeholder="Ülke ara (örn: Türkiye, Fransa)..."
+                class="w-full bg-deep-900 border border-slate-700 text-sm rounded-xl px-4 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-nuclear-400 focus:ring-1 focus:ring-nuclear-400 transition" />
+              <svg class="w-4 h-4 text-slate-400 absolute right-3.5 top-3.5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+              </svg>
+            </div>
+
+            <!-- Hızlı Seçim & Görünüm Değiştirici Butonları -->
+            <button onclick="selectCountryByName('Turkey')" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 transition font-medium">
+              🇹🇷 Türkiye (Akkuyu)
+            </button>
+
+            <button id="viewToggleBtn" onclick="toggleViewMode()" class="px-3.5 py-2 rounded-xl bg-nuclear-500/15 hover:bg-nuclear-500/25 border border-nuclear-500/40 text-xs text-nuclear-300 font-semibold transition flex items-center gap-1.5 shadow-sm">
+              <span id="viewToggleIcon">📋</span>
+              <span id="viewToggleText">Liste Görünümü</span>
+            </button>
+
+            <button onclick="resetZoom()" id="resetBtn" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-300 transition" title="Haritayı Sıfırla">
+              ⟲ Sıfırla
+            </button>
+          </div>
+        </div>
+
+        <!-- Harita Alanı & Detay Paneli (Grid) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+          <!-- Sol: Harita veya Liste Tablosu (8 Sütun) -->
+          <div class="lg:col-span-8 bg-deep-900 border border-slate-800 rounded-3xl p-3 sm:p-5 relative overflow-hidden shadow-2xl min-h-[480px]">
+
+            <!-- 1. GÖRÜNÜM: DÜNYA HARİTASI -->
+            <div id="map-view-wrapper" class="transition-all duration-300 opacity-100 block">
+              <!-- Renk Skalası Lejandı -->
+              <div class="absolute top-6 left-6 z-10 bg-deep-950/80 backdrop-blur border border-slate-800/80 px-3.5 py-2.5 rounded-xl text-xs flex flex-col gap-1.5 shadow-md">
+                <span class="text-slate-300 font-semibold text-[11px] uppercase tracking-wider">KURULU GÜÇ (GW)</span>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="w-3.5 h-3.5 rounded bg-[#1e293b]"></span>
+                  <span class="text-slate-400">&lt; 5 GW</span>
+                  <span class="w-3.5 h-3.5 rounded bg-[#0284c7] ml-1"></span>
+                  <span class="text-slate-400">5-15</span>
+                  <span class="w-3.5 h-3.5 rounded bg-[#22d3ee] ml-1"></span>
+                  <span class="text-slate-400">15-50</span>
+                  <span class="w-3.5 h-3.5 rounded bg-[#10b981] ml-1"></span>
+                  <span class="text-slate-400">50+ GW</span>
+                </div>
+              </div>
+
+              <!-- Zoom İpuçları -->
+              <div class="absolute bottom-6 left-6 z-10 hidden sm:flex items-center gap-2 bg-deep-950/80 backdrop-blur border border-slate-800/80 px-3 py-1.5 rounded-lg text-xs text-slate-400">
+                <svg class="w-4 h-4 text-nuclear-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122"></path></svg>
+                <span>Mouse tekerleğiyle yakınlaşın, sürükleyerek kaydırın.</span>
+              </div>
+
+              <!-- SVG Container -->
+              <div id="map-container" class="w-full aspect-[16/10] min-h-[380px] sm:min-h-[460px] flex items-center justify-center relative">
+                <div id="map-loader" class="absolute inset-0 flex items-center justify-center bg-deep-900 z-20">
+                  <div class="flex flex-col items-center gap-3">
+                    <div class="w-8 h-8 border-4 border-nuclear-500 border-t-transparent rounded-full animate-spin"></div>
+                    <span class="text-sm text-slate-400">Dünya Haritası Yükleniyor...</span>
+                  </div>
+                </div>
+                <svg id="world-map" class="w-full h-full block"></svg>
+              </div>
+            </div>
+
+            <!-- 2. GÖRÜNÜM: 15 ÜLKELİK KARŞILAŞTIRMA TABLOSU -->
+            <div id="list-view-wrapper" class="hidden transition-all duration-300 opacity-0 py-1">
+              <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-800">
+                <div>
+                  <h3 class="text-base font-bold text-white flex items-center gap-2">
+                    <span>📊 Ülke Nükleer Enerji Karşılaştırma Listesi</span>
+                  </h3>
+                  <p class="text-xs text-slate-400 mt-0.5">Kurulu güç, yıllık üretim, elektrik payı ve reaktör sayılarını karşılaştırın. İncelemek için ülkeye tıklayın.</p>
+                </div>
+                <span class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 hidden sm:inline-block font-mono">
+                  Toplam 15 Ülke
+                </span>
+              </div>
+
+              <div class="overflow-x-auto max-h-[430px] rounded-2xl border border-slate-800/90">
+                <table class="w-full text-left text-xs">
+                  <thead class="bg-deep-950/90 text-slate-400 uppercase tracking-wider text-[11px] sticky top-0 z-10 border-b border-slate-800">
+                    <tr>
+                      <th class="py-3 px-3.5">Sıra & Ülke</th>
+                      <th class="py-3 px-3">Kurulu Güç</th>
+                      <th class="py-3 px-3">Yıllık Üretim</th>
+                      <th class="py-3 px-3 hidden md:table-cell">Elektrik Payı</th>
+                      <th class="py-3 px-3 hidden lg:table-cell">Reaktör Sayısı</th>
+                      <th class="py-3 px-3 hidden sm:table-cell">Önemli Santral</th>
+                      <th class="py-3 px-3 text-right">Aksiyon</th>
+                    </tr>
+                  </thead>
+                  <tbody id="country-table-body" class="divide-y divide-slate-800/60 bg-deep-900/60">
+                    <!-- JS ile doldurulur -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Sağ: Seçili Ülke Detay Kartı (4 Sütun) -->
+          <div class="lg:col-span-4 bg-deep-900 border border-slate-800 rounded-3xl p-6 shadow-2xl flex flex-col justify-between min-h-[480px]">
+            <div id="country-details">
+              <!-- Başlık ve Rozet -->
+              <div class="flex items-center justify-between pb-5 border-b border-slate-800">
+                <div>
+                  <div class="text-xs font-semibold text-nuclear-400 uppercase tracking-wider">SEÇİLİ ÜLKE İNCELEMESİ</div>
+                  <h3 id="detail-name" class="text-2xl font-black text-white mt-0.5 flex items-center gap-2">
+                    <span id="detail-flag" class="text-2xl font-bold text-slate-300">TR</span>
+                    <span id="detail-title">Türkiye</span>
+                  </h3>
+                </div>
+                <div id="detail-rank" class="px-2.5 py-1 rounded-lg bg-nuclear-500/10 border border-nuclear-500/30 text-nuclear-300 font-bold text-xs">
+                  İnşa Halinde
+                </div>
+              </div>
+
+              <!-- 2x2 KPI İstatistik Kutucukları -->
+              <div class="grid grid-cols-2 gap-3 my-5">
+                <div class="bg-deep-950 p-3.5 rounded-2xl border border-slate-800/80">
+                  <span class="text-[11px] text-slate-400 block uppercase font-medium">KURULU GÜÇ</span>
+                  <span id="detail-capacity" class="text-xl font-extrabold text-nuclear-400">4.8 GW*</span>
+                  <span class="text-[10px] text-slate-500 block mt-0.5">Hedef (Akkuyu 4 Ünite)</span>
+                </div>
+
+                <div class="bg-deep-950 p-3.5 rounded-2xl border border-slate-800/80">
+                  <span class="text-[11px] text-slate-400 block uppercase font-medium">YILLIK ÜRETİM</span>
+                  <span id="detail-generation" class="text-xl font-extrabold text-cyan-400">~35 TWh*</span>
+                  <span class="text-[10px] text-slate-500 block mt-0.5">Tam kapasite tahmini</span>
+                </div>
+
+                <div class="bg-deep-950 p-3.5 rounded-2xl border border-slate-800/80">
+                  <span class="text-[11px] text-slate-400 block uppercase font-medium">ELEKTRİK PAYI</span>
+                  <span id="detail-share" class="text-xl font-extrabold text-emerald-400">~%10*</span>
+                  <span class="text-[10px] text-slate-500 block mt-0.5">Ulusal tüketimde</span>
+                </div>
+
+                <div class="bg-deep-950 p-3.5 rounded-2xl border border-slate-800/80">
+                  <span class="text-[11px] text-slate-400 block uppercase font-medium">REAKTÖR SAYISI</span>
+                  <span id="detail-reactors" class="text-xl font-extrabold text-violet-400">4 (İnşada)</span>
+                  <span class="text-[10px] text-slate-500 block mt-0.5">VVER-1200 (PWR)</span>
+                </div>
+              </div>
+
+              <!-- Önemli Santral & Açıklama -->
+              <div class="space-y-3">
+                <div class="bg-deep-950/70 p-3.5 rounded-xl border border-slate-800/60">
+                  <span class="text-xs font-semibold text-slate-300 block mb-1">⚛️ Sembolik / Öncü Santral:</span>
+                  <p id="detail-plant" class="text-sm text-slate-300 font-medium">Akkuyu NGS (4×1.200 MW - Mersin)</p>
+            <p id="detail-date" class="mt-2 text-xs text-slate-500">Veri dönemi: kapasite Aralık 2026, üretim 2025 · Alındığı tarih: 30.12.2026</p>
+                </div>
+
+                <div class="bg-deep-950/70 p-3.5 rounded-xl border border-slate-800/60">
+                  <span class="text-xs font-semibold text-slate-300 block mb-1">⚡ Stratejik Özet & Gelecek Hedefi:</span>
+                  <p id="detail-desc" class="text-xs text-slate-400 leading-relaxed">
+                    Türkiye'nin ilk nükleer güç santrali Akkuyu NGS, Mersin'de inşa edilmektedir. Tam kapasiteye ulaştığında ülke elektriğinin yaklaşık %10'unu sıfır karbonla karşılayacaktır; Sinop ve Trakya projeleri ile SMR hedefleri gündemdedir. İlk ünitede 28 Aralık 2026'da fiziksel devreye alma başlamıştır; ilk elektriğin Mart 2027 sonu veya Nisan 2027 başında verilmesi beklenmektedir.
+                  </p>
+                </div>
+
+                <!-- Veri Kaynağı Kutusu -->
+                <div class="bg-[#0b1a18] border border-nuclear-500/40 p-3.5 rounded-2xl flex items-center justify-between text-xs gap-3">
+                  <div class="flex items-center gap-2">
+                    <span class="text-nuclear-400 font-bold whitespace-nowrap">📌 Veri Kaynağı:</span>
+                    <span id="detail-source" class="text-slate-200 font-medium">ETKB / IAEA PRIS & WNA</span>
+                  </div>
+                  <span class="text-[11px] bg-slate-800/90 text-slate-300 px-3 py-1.5 rounded-xl border border-slate-700 whitespace-nowrap text-center leading-tight">
+                    Resmi Doğrulandı
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Alt Bilgi / Kopyalama Barı -->
+            <div class="mt-6 pt-4 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+              <span id="card-footer-note">IAEA PRIS / WNA & NEA</span>
+              <button onclick="downloadReport()" class="text-nuclear-400 hover:text-nuclear-300 font-medium inline-flex items-center gap-1 transition">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                Veri Özeti Al
+              </button>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ================= 5. SIKÇA SORULAN SORULAR (5 SORU) ================= -->
+    <section id="sss" class="py-24 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto">
+      <div class="text-center max-w-2xl mx-auto mb-12">
+        <h2 class="text-3xl sm:text-4xl font-black text-white tracking-tight">
+          Sıkça Sorulan Sorular
+        </h2>
+      </div>
+
+      <div id="faq-accordion-list" class="space-y-3">
+        <!-- JS ile 5 soru eklenir -->
+      </div>
+    </section>
+
+    <!-- Toast Bildirimi -->
+    <div id="toast" class="fixed bottom-6 right-6 z-50 bg-nuclear-500 text-slate-950 px-4 py-2.5 rounded-xl font-semibold text-sm shadow-xl transform translate-y-20 opacity-0 transition duration-300 pointer-events-none">
+      Bilgi kopyalandı!
+    </div>
+
+    <!-- Harita Hover Tooltip -->
+    <div id="map-tooltip" class="absolute z-50 pointer-events-none bg-deep-950/95 border border-slate-700 text-white px-3 py-2 rounded-xl text-xs shadow-2xl opacity-0 transition-opacity duration-150 backdrop-blur">
+      <div id="tooltip-country" class="font-bold text-sm text-nuclear-400">Ülke</div>
+      <div id="tooltip-cap" class="text-slate-300">Kurulu Güç: -</div>
+      <div id="tooltip-pot" class="text-slate-400 text-[11px]">Yıllık Üretim: -</div>
+    </div>
+    <p class="max-w-4xl mx-auto px-4 pb-10 text-center text-xs text-slate-500">Veri tarihi: kapasite ve reaktör sayısı Aralık 2026, üretim ve pay 2025. Kaynak: World Nuclear Association.</p>
+  </main>
+
+  <!-- ================= 6. FOOTER ================= -->
+  <footer class="relative z-10 border-t border-slate-800/80 bg-[#060a12]/90 backdrop-blur-md py-8 text-center text-xs text-slate-500">
+    <div class="w-full px-5 sm:px-8 lg:px-14 flex items-center justify-center">
+      <div class="font-semibold text-slate-300">
+        EnergyCrest &copy; 2026
+      </div>
+    </div>
+  </footer>
+
+  <!-- ================= JAVASCRIPT: VERİ & ETKİLEŞİM ================= -->
+  <script>
+    // -------------------------------------------------------------
+    // 1. 15 ÜLKELİK NÜKLEER ENERJİ VERİTABANI
+    // -------------------------------------------------------------
+    const nuclearDatabase = {
+      "United States of America": {
+        name: "Amerika Birleşik Devletleri",
+        date: "Veri dönemi: kapasite Aralık 2026, üretim 2025 · Alındığı tarih: 30.12.2026",
+        code: "US",
+        capacity: "97.0 GW",
+        generation: "~786 TWh",
+        share: "%17.3",
+        reactors: "94 Reaktör",
+        rank: "Dünya #1 (Lider)",
+        plant: "Palo Verde NGS (3.937 MW - Arizona)",
+        desc: "Dünyanın en yüksek nükleer kurulu gücüne ve üretim miktarına sahip ülkesidir. Ülkenin temiz/sıfır karbonlu elektriğinin yaklaşık yarısını tek başına nükleer santraller sağlar.",
+        source: "NRC, EIA & IAEA PRIS"
+      },
+      "France": {
+        name: "Fransa",
+        date: "Veri dönemi: kapasite Aralık 2026, üretim 2025 · Alındığı tarih: 30.12.2026",
+        code: "FR",
+        capacity: "63.0 GW",
+        generation: "~376 TWh",
+        share: "%68.2",
+        reactors: "57 Reaktör",
+        rank: "Dünya #3 (Pay Lideri)",
+        plant: "Gravelines NGS (5.460 MW) & Flamanville EPR",
+        desc: "Elektrik üretiminin yaklaşık %68'ini nükleerden karşılayarak bu alanda dünya lideridir. Avrupa'nın en düşük karbon yoğunluklu şebekelerinden birine sahiptir ve büyük elektrik ihracatçısıdır.",
+        source: "EDF, RTE & IAEA PRIS"
+      },
+      "China": {
+        name: "Çin",
+        date: "Veri dönemi: kapasite Aralık 2026, üretim 2025 · Alındığı tarih: 30.12.2026",
+        code: "CN",
+        capacity: "66.3 GW",
+        generation: "~450 TWh",
+        share: "%4.6",
+        reactors: "66 Reaktör",
+        rank: "Dünya #2 (En Hızlı Büyüyen)",
+        plant: "Hongyanhe NGS (6.713 MW) & Fuqing (Hualong One)",
+        desc: "Dünyada en fazla nükleer reaktör inşa eden ülkedir (25+ ünite inşada). Yerli Hualong One (HPR1000) tasarımı ile kapasitesini hızla artırarak 2030'larda liderliği hedeflemektedir.",
+        source: "CNEA & WNA World Nuclear Performance"
+      },
+      "Russia": {
+        name: "Rusya",
+        date: "Veri dönemi: kapasite Aralık 2026, üretim 2025 · Alındığı tarih: 30.12.2026",
+        code: "RU",
+        capacity: "28.0 GW",
+        generation: "~205 TWh",
+        share: "%18.3",
+        reactors: "34 Reaktör",
+        rank: "Dünya #5",
+        plant: "Leningrad NGS & Akademik Lomonosov (Yüzer NGS)",
+        desc: "VVER serisi basınçlı su reaktörlerinin küresel lider ihracatçısıdır. Dünyanın ilk ticari yüzer nükleer santraline ve ticari hızlı nötron reaktörlerine (BN-800) ev sahipliği yapar.",
+        source: "Rosatom & IAEA PRIS"
+      },
+      "South Korea": {
+        name: "Güney Kore",
+        date: "Veri dönemi: kapasite Aralık 2026, üretim 2025 · Alındığı tarih: 30.12.2026",
+        code: "KR",
+        capacity: "25.6 GW",
+        generation: "~176 TWh",
+        share: "%29.4",
+        reactors: "26 Reaktör",
+        rank: "Dünya #6",
+        plant: "Kori / Saeul NGS & Hanul NGS",
+        desc: "Yerli APR-1400 reaktör teknolojisi ile dünyada nükleer santralleri en düşük maliyet ve en kısa sürede inşa edebilen ülkelerin başında gelir. BAE'deki Barakah NGS'yi de inşa etmiştir.",
+        source: "KHNP & IAEA PRIS"
+      },
+      "Canada": {
+        name: "Kanada",
+        date: "Veri dönemi: kapasite Aralık 2026, üretim 2025 · Alındığı tarih: 30.12.2026",
+        code: "CA",
+        capacity: "12.7 GW",
+        generation: "~81 TWh",
+        share: "%12.8",
+        reactors: "17 Reaktör",
+        rank: "Dünya #8",
+        plant: "Bruce NGS (6.550 MW - Ontario)",
+        desc: "Zenginleştirilmemiş doğal uranyum ve ağır su kullanan CANDU reaktörlerinin geliştiricisidir. Ayrıca dünyanın en büyük yüksek tenörlü uranyum üreticilerindendir.",
+        source: "CNA & IAEA PRIS"
+      },
+      "Ukraine": {
+        name: "Ukrayna",
+        date: "Veri dönemi: kapasite Aralık 2026, üretim 2025 · Alındığı tarih: 30.12.2026",
+        code: "UA",
+        capacity: "13.1 GW",
+        generation: "~51 TWh",
+        share: "%54.8",
+        reactors: "15 Reaktör",
+        rank: "Dünya #7",
+        plant: "Zaporijya NGS (5.700 MW - Avrupa'nın en büyüğü)",
+        desc: "Avrupa'nın en yüksek nükleer elektrik payına sahip ikinci ülkesidir. Sovyet dönemi VVER-1000 ve VVER-440 reaktörleri ülkenin enerji güvenliğinin temel direğidir.",
+        source: "Energoatom & IAEA PRIS"
+      },
+      "Japan": {
+        name: "Japonya",
+        date: "Veri dönemi: kapasite Aralık 2026, üretim 2025 · Alındığı tarih: 30.12.2026",
+        code: "JP",
+        capacity: "31.7 GW",
+        generation: "~95 TWh",
+        share: "%9.2",
+        reactors: "33 İşletilebilir",
+        rank: "Dünya #4",
+        plant: "Kashiwazaki-Kariwa NGS (8.212 MW)",
+        desc: "2011 Fukuşima kazası sonrası sıkılaştırılan güvenlik standartlarını geçen reaktörleri kademeli olarak yeniden devreye almaktadır. Enerji güvenliği ve karbon nötr hedefleri için nükleeri yeniden önceliklendirmiştir.",
+        source: "JAIF & METI"
+      },
+      "Sweden": {
+        name: "İsveç",
+        date: "Veri dönemi: kapasite Aralık 2026, üretim 2025 · Alındığı tarih: 30.12.2026",
+        code: "SE",
+        capacity: "7.0 GW",
+        generation: "~45 TWh",
+        share: "%27.4",
+        reactors: "6 Reaktör",
+        rank: "Dünya #11",
+        plant: "Forsmark NGS (3.271 MW) & Ringhals NGS",
+        desc: "Hidroelektrik ile birlikte ülkenin neredeyse tamamen fosilsiz elektrik üretmesini sağlar. Ayrıca kullanılmış nükleer yakıtların derin jeolojik depolanmasında (KBS-3) dünya öncüsüdür.",
+        source: "Vattenfall & IAEA PRIS"
+      },
+      "Spain": {
+        name: "İspanya",
+        date: "Veri dönemi: kapasite Aralık 2026, üretim 2025 · Alındığı tarih: 30.12.2026",
+        code: "ES",
+        capacity: "7.1 GW",
+        generation: "~52 TWh",
+        share: "%18.0",
+        reactors: "7 Reaktör",
+        rank: "Dünya #10",
+        plant: "Almaraz NGS (2.017 MW) & Ascó NGS",
+        desc: "Güneş ve rüzgarın hızla büyüdüğü şebekede istikrarlı baz yük elektrik sağlayarak şebeke dengesini korur. Reaktörlerin yüksek kapasite faktörü (%88+) dikkat çekicidir.",
+        source: "Foro Nuclear & REE"
+      },
+      "United Kingdom": {
+        name: "Birleşik Krallık",
+        date: "Veri dönemi: kapasite Aralık 2026, üretim 2025 · Alındığı tarih: 30.12.2026",
+        code: "GB",
+        capacity: "5.9 GW",
+        generation: "~33 TWh",
+        share: "%12.3",
+        reactors: "9 Reaktör",
+        rank: "Dünya #12",
+        plant: "Sizewell B NGS & Hinkley Point C (İnşada)",
+        desc: "Eski AGR reaktörlerinin ömrünü tamamlamasıyla birlikte Hinkley Point C gibi yeni nesil EPR santrallerini ve Rolls-Royce SMR modüler reaktörlerini geliştirmektedir.",
+        source: "NIA & DESNZ"
+      },
+      "India": {
+        name: "Hindistan",
+        date: "Veri dönemi: kapasite Aralık 2026, üretim 2025 · Alındığı tarih: 30.12.2026",
+        code: "IN",
+        capacity: "7.9 GW",
+        generation: "~49 TWh",
+        share: "%2.6",
+        reactors: "24 Reaktör",
+        rank: "Dünya #9",
+        plant: "Kudankulam NGS (2.000 MW) & Tarapur",
+        desc: "Zengin toryum rezervlerine dayalı üç aşamalı nükleer program yürütmektedir. Artan enerji talebini düşük karbonlu karşılamak için 2031'e kadar kapasitesini üç katına çıkarmayı hedeflemektedir.",
+        source: "NPCIL & IAEA PRIS"
+      },
+      "Belgium": {
+        name: "Belçika",
+        date: "Veri dönemi: kapasite Aralık 2026, üretim 2025 · Alındığı tarih: 30.12.2026",
+        code: "BE",
+        capacity: "2.1 GW",
+        generation: "~23 TWh",
+        share: "%32.6",
+        reactors: "2 Reaktör",
+        rank: "Dünya #20",
+        plant: "Doel NGS & Tihange NGS",
+        desc: "Ülke elektriğinin yaklaşık üçte birini Doel ve Tihange santralleri sağlar. Enerji arz güvenliği nedeniyle bazı reaktörlerin işletme ömürleri 10 yıl daha uzatılmıştır.",
+        source: "Engie & IAEA PRIS"
+      },
+      "Finland": {
+        name: "Finlandiya",
+        date: "Veri dönemi: kapasite Aralık 2026, üretim 2025 · Alındığı tarih: 30.12.2026",
+        code: "FI",
+        capacity: "4.4 GW",
+        generation: "~31 TWh",
+        share: "%39.5",
+        reactors: "5 Reaktör",
+        rank: "Dünya #14",
+        plant: "Olkiluoto 3 EPR (1.600 MW - Avrupa'nın en güçlüsü)",
+        desc: "Avrupa'nın en güçlü tek ünitesi Olkiluoto 3'ün devreye girmesiyle elektrik fiyatlarını düşürdü. Dünyanın ilk kalıcı derin jeolojik nükleer atık deposu (Onkalo) bu ülkededir.",
+        source: "TVO & Fortum"
+      },
+      "Turkey": {
+        name: "Türkiye",
+        date: "Veri dönemi: kapasite Aralık 2026, üretim 2025 · Alındığı tarih: 30.12.2026",
+        code: "TR",
+        capacity: "4.8 GW*",
+        generation: "~35 TWh*",
+        share: "~%10*",
+        reactors: "4 (İnşada)",
+        rank: "İnşa Halinde",
+        plant: "Akkuyu NGS (4×1.200 MW - Mersin)",
+        desc: "Türkiye'nin ilk nükleer güç santrali Akkuyu NGS, Mersin'de inşa edilmektedir. Tam kapasiteye ulaştığında ülke elektriğinin yaklaşık %10'unu sıfır karbonla karşılayacaktır; Sinop ve Trakya projeleri ile SMR hedefleri gündemdedir.",
+        source: "ETKB / IAEA PRIS & WNA"
+      }
+    };
+
+    const aliasMap = {
+      "abd": "United States of America", "amerika": "United States of America", "usa": "United States of America", "us": "United States of America",
+      "fransa": "France", "france": "France", "fr": "France",
+      "cin": "China", "çin": "China", "china": "China", "cn": "China",
+      "rusya": "Russia", "russia": "Russia", "ru": "Russia",
+      "guney kore": "South Korea", "güney kore": "South Korea", "south korea": "South Korea", "kore": "South Korea", "kr": "South Korea",
+      "kanada": "Canada", "canada": "Canada", "ca": "Canada",
+      "ukrayna": "Ukraine", "ukraine": "Ukraine", "ua": "Ukraine",
+      "japonya": "Japan", "japan": "Japan", "jp": "Japan",
+      "isvec": "Sweden", "isveç": "Sweden", "sweden": "Sweden", "se": "Sweden",
+      "ispanya": "Spain", "spain": "Spain", "es": "Spain",
+      "ingiltere": "United Kingdom", "birlesik krallik": "United Kingdom", "birleşik krallık": "United Kingdom", "uk": "United Kingdom", "gb": "United Kingdom",
+      "hindistan": "India", "india": "India", "in": "India",
+      "belcika": "Belgium", "belçika": "Belgium", "belgium": "Belgium", "be": "Belgium",
+      "finlandiya": "Finland", "finland": "Finland", "fi": "Finland",
+      "turkiye": "Turkey", "türkiye": "Turkey", "turkey": "Turkey", "tr": "Turkey", "akkuyu": "Turkey"
+    };
+
+    // -------------------------------------------------------------
+    // GÖRÜNÜM DEĞİŞTİRİCİ: HARİTA <-> LİSTE GEÇİŞİ
+    // -------------------------------------------------------------
+    let currentView = 'map';
+
+    window.toggleViewMode = function() {
+      const mapView = document.getElementById('map-view-wrapper');
+      const listView = document.getElementById('list-view-wrapper');
+      const toggleText = document.getElementById('viewToggleText');
+      const toggleIcon = document.getElementById('viewToggleIcon');
+      const resetBtn = document.getElementById('resetBtn');
+
+      if (currentView === 'map') {
+        mapView.classList.add('opacity-0');
+        setTimeout(() => {
+          mapView.classList.add('hidden');
+          mapView.classList.remove('block');
+          listView.classList.remove('hidden');
+          listView.classList.add('block');
+          setTimeout(() => {
+            listView.classList.remove('opacity-0');
+            listView.classList.add('opacity-100');
+          }, 20);
+        }, 200);
+
+        toggleText.textContent = "Harita Görünümü";
+        toggleIcon.textContent = "🗺️";
+        resetBtn.style.display = "none";
+        currentView = 'list';
+      } else {
+        listView.classList.add('opacity-0');
+        setTimeout(() => {
+          listView.classList.add('hidden');
+          listView.classList.remove('block');
+          mapView.classList.remove('hidden');
+          mapView.classList.add('block');
+          setTimeout(() => {
+            mapView.classList.remove('opacity-0');
+            mapView.classList.add('opacity-100');
+          }, 20);
+        }, 200);
+
+        toggleText.textContent = "Liste Görünümü";
+        toggleIcon.textContent = "📋";
+        resetBtn.style.display = "inline-block";
+        currentView = 'map';
+      }
+    };
+
+    // Tablo Satırlarını Oluşturma
+    function populateCountryTable() {
+      const tbody = document.getElementById('country-table-body');
+      tbody.innerHTML = '';
+
+      Object.entries(nuclearDatabase).forEach(([key, country]) => {
+        const tr = document.createElement('tr');
+        tr.className = "hover:bg-slate-800/50 transition-colors group cursor-pointer";
+        tr.onclick = () => selectCountry(key);
+
+        tr.innerHTML = `
+          <td class="py-3 px-3.5">
+            <div class="flex items-center gap-2">
+              <span class="w-7 h-5 rounded bg-slate-800 border border-slate-700 flex items-center justify-center font-bold text-[10px] text-nuclear-400 font-mono">
+                ${country.code || 'GL'}
+              </span>
+              <div>
+                <span class="font-bold text-white text-xs block">${country.name}</span>
+                <span class="text-[10px] text-slate-400 font-medium">${country.rank}</span>
+              </div>
+            </div>
+          </td>
+          <td class="py-3 px-3 font-semibold text-nuclear-400">
+            ${country.capacity}
+          </td>
+          <td class="py-3 px-3 text-cyan-400 font-medium">
+            ${country.generation}
+          </td>
+          <td class="py-3 px-3 text-emerald-400 hidden md:table-cell">
+            ${country.share}
+          </td>
+          <td class="py-3 px-3 text-violet-400 hidden lg:table-cell">
+            ${country.reactors}
+          </td>
+          <td class="py-3 px-3 text-slate-300 max-w-[150px] truncate hidden sm:table-cell" title="${country.plant}">
+            ${country.plant}
+          </td>
+          <td class="py-3 px-3 text-right">
+            <button class="px-2.5 py-1 rounded-lg bg-nuclear-500/10 hover:bg-nuclear-500 text-nuclear-300 hover:text-slate-950 border border-nuclear-500/30 text-[11px] font-semibold transition">
+              Seç
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // -------------------------------------------------------------
+    // 2. ÖNEMLİDEN ÖNEMSİZE SIRALI 20 NÜKLEER ENERJİ SORU & CEVABI
+    // -------------------------------------------------------------
+    const faqData = [
+      {
+        q: "1. Nükleer fisyon nedir ve nükleer santraller nasıl elektrik üretir?",
+        a: "Fisyon, Uranyum-235 gibi ağır bir atom çekirdeğinin bir nötron soğurarak daha küçük çekirdeklere bölünmesi ve bu sırada büyük miktarda ısı enerjisi ile yeni nötronlar açığa çıkarmasıdır. Reaktör içinde kontrollü biçimde sürdürülen bu zincirleme tepkime suyu ısıtıp yüksek basınçlı buhara dönüştürür; buhar türbinleri döndürerek jeneratör üzerinden elektrik üretir."
+      },
+      {
+        q: "2. Nükleer santraller Çernobil veya Fukuşima benzeri kazalara karşı bugün ne kadar güvenli?",
+        a: "Modern III. ve III+ nesil reaktörler (örneğin VVER-1200, EPR, AP1000) pasif güvenlik sistemlerine sahiptir. Elektrik ve operatör müdahalesi olmasa bile yerçekimi, doğal dolaşım ve yoğunlaşma ile çekirdeği günlerce soğutabilirler. Çift katmanlı koruma kabukları (containment) ve 'kor tutucu' (core catcher) sistemleri sayesinde olası bir erimede dahi radyoaktif maddeler dışarı sızamaz."
+      },
+      {
+        q: "3. Nükleer atık (kullanılmış yakıt) nasıl yönetilir ve depolanır?",
+        a: "Reaktörden çıkan yüksek seviyeli kullanılmış yakıt önce yıllarca santral içindeki soğutma havuzlarında bekletilir, ardından kalın çelik ve beton kuru muhafaza fıçılarına (dry cask) alınır. Fransa gibi ülkelerde yakıtın %96'sı yeniden işlenerek tekrar kullanılır; nihai bertaraf için ise Finlandiya'daki Onkalo gibi yüzlerce metre yeraltındaki kararlı kaya tabakalarına derin jeolojik depolama yapılır."
+      },
+      {
+        q: "4. Türkiye'nin ilk nükleer santrali Akkuyu NGS hakkında temel bilgiler nelerdir?",
+        a: "Mersin'in Gülnar ilçesinde inşa edilen Akkuyu NGS, her biri 1.200 MW gücünde 4 adet III+ nesil VVER-1200 (PWR) reaktöründen oluşmaktadır. Toplam 4.800 MW kurulu güce sahip olacak santral tam kapasiteyle yılda yaklaşık 35 TWh elektrik üreterek Türkiye'nin elektrik ihtiyacının yaklaşık %10'unu kesintisiz ve sıfır karbonla karşılayacaktır."
+      },
+      {
+        q: "5. Nükleer santral ile nükleer bomba arasında bir ilişki var mı, santral bomba gibi patlar mı?",
+        a: "Hayır, bir nükleer santralin atom bombası gibi patlaması fiziksel olarak imkansızdır. Nükleer yakıttaki Uranyum-235 zenginleştirme oranı yalnızca %3-%5 düzeyindedir; nükleer silah için ise %90'ın üzerinde zenginleştirme ve özel bir patlatma geometrisi gerekir."
+      }
+    ];
+
+    let selectedCountryName = "Turkey";
+    let svg, g, projection, path, zoom;
+
+    // -------------------------------------------------------------
+    // 3. HARİTA İNİT VE D3 MİMARİSİ
+    // -------------------------------------------------------------
+    function initMap() {
+      const container = document.getElementById('map-container');
+      const width = container.clientWidth || 800;
+      const height = container.clientHeight || 480;
+
+      svg = d3.select("#world-map")
+        .attr("viewBox", `0 0 ${width} ${height}`)
+        .attr("preserveAspectRatio", "xMidYMid meet");
+
+      zoom = d3.zoom()
+        .scaleExtent([1, 8])
+        .on("zoom", (event) => {
+          g.attr("transform", event.transform);
+        });
+
+      svg.call(zoom);
+      g = svg.append("g");
+
+      projection = d3.geoNaturalEarth1()
+        .scale(width / 5.4)
+        .translate([width / 2, height / 1.85]);
+
+      path = d3.geoPath().projection(projection);
+
+      fetch('https://unpkg.com/world-atlas@2.0.2/countries-110m.json')
+        .then(response => {
+          if (!response.ok) throw new Error("Ağ hatası");
+          return response.json();
+        })
+        .then(worldData => {
+          document.getElementById('map-loader').style.display = 'none';
+          const countries = topojson.feature(worldData, worldData.objects.countries).features;
+
+          g.selectAll(".country-path")
+            .data(countries)
+            .enter()
+            .append("path")
+            .attr("class", "country-path")
+            .attr("d", path)
+            .attr("fill", d => getCountryFill(d.properties.name))
+            .attr("stroke", "#334155")
+            .attr("id", d => `country-${normalizeString(d.properties.name)}`)
+            .on("mouseover", handleMouseOver)
+            .on("mousemove", handleMouseMove)
+            .on("mouseout", handleMouseOut)
+            .on("click", (event, d) => selectCountry(d.properties.name));
+
+          highlightCountryPath("Turkey");
+        })
+        .catch(err => {
+          console.error("Harita verisi yüklenemedi:", err);
+          document.getElementById('map-loader').innerHTML = `
+            <div class="text-rose-400 text-sm text-center px-4">
+              Harita yüklenemedi. İnternet bağlantınızı kontrol edin.
+            </div>`;
+        });
+    }
+
+    function getCountryFill(countryName) {
+      const data = nuclearDatabase[countryName];
+      if (!data) return "#1e293b";
+
+      const cap = parseFloat(data.capacity);
+      if (cap >= 50) return "#10b981"; // 50+ GW (Zümrüt Yeşili)
+      if (cap >= 15) return "#22d3ee"; // 15-50 GW (Camgöbeği)
+      if (cap >= 5) return "#0284c7";  // 5-15 GW (Okyanus Mavisi)
+      return "#334155";
+    }
+
+    function normalizeString(str) {
+      if (!str) return "";
+      return str.replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
+    }
+
+    const tooltip = document.getElementById('map-tooltip');
+    const tipCountry = document.getElementById('tooltip-country');
+    const tipCap = document.getElementById('tooltip-cap');
+    const tipPot = document.getElementById('tooltip-pot');
+
+    function handleMouseOver(event, d) {
+      const name = d.properties.name;
+      const data = nuclearDatabase[name];
+
+      tooltip.style.opacity = '1';
+      if (data) {
+        tipCountry.textContent = `${data.code || ''} ${data.name}`;
+        tipCap.textContent = `Kurulu Güç: ${data.capacity}`;
+        tipPot.textContent = `Yıllık Üretim: ${data.generation}`;
+      } else {
+        tipCountry.textContent = name;
+        tipCap.textContent = `Kurulu nükleer güç yok / Veri dışı`;
+        tipPot.textContent = `Detaylı bilgi için önde gelen ülkelere tıklayın`;
+      }
+    }
+
+    function handleMouseMove(event) {
+      tooltip.style.left = (event.pageX + 14) + 'px';
+      tooltip.style.top = (event.pageY - 24) + 'px';
+    }
+
+    function handleMouseOut() {
+      tooltip.style.opacity = '0';
+    }
+
+    function selectCountry(countryName) {
+      selectedCountryName = countryName;
+      highlightCountryPath(countryName);
+
+      const data = nuclearDatabase[countryName];
+      if (data) {
+        renderDetails(data);
+      } else {
+        renderFallbackDetails(countryName);
+      }
+    }
+
+    function highlightCountryPath(countryName) {
+      d3.selectAll(".country-path").classed("country-selected", false);
+      const targetId = `#country-${normalizeString(countryName)}`;
+      d3.select(targetId).classed("country-selected", true);
+    }
+
+    function renderDetails(data) {
+      document.getElementById('detail-flag').textContent = data.code || "GL";
+      document.getElementById('detail-title').textContent = data.name;
+      document.getElementById('detail-rank').textContent = data.rank;
+      document.getElementById('detail-capacity').textContent = data.capacity;
+      document.getElementById('detail-date').textContent = data.date || '';
+      document.getElementById('detail-generation').textContent = data.generation;
+      document.getElementById('detail-share').textContent = data.share;
+      document.getElementById('detail-reactors').textContent = data.reactors;
+      document.getElementById('detail-plant').textContent = data.plant;
+      document.getElementById('detail-desc').textContent = data.desc;
+      document.getElementById('detail-source').textContent = data.source;
+    }
+
+    function renderFallbackDetails(countryName) {
+      document.getElementById('detail-flag').textContent = "GL";
+      document.getElementById('detail-title').textContent = countryName;
+      document.getElementById('detail-rank').textContent = "Kayıt Dışı";
+      document.getElementById('detail-capacity').textContent = "0 GW";
+      document.getElementById('detail-date').textContent = '';
+      document.getElementById('detail-generation').textContent = "0 TWh";
+      document.getElementById('detail-share').textContent = "%0";
+      document.getElementById('detail-reactors').textContent = "0 Reaktör";
+      document.getElementById('detail-plant').textContent = "Aktif ticari nükleer güç santrali bulunmuyor";
+      document.getElementById('detail-desc').textContent = `${countryName} için aktif ticari nükleer elektrik üretimi kaydı bulunmamaktadır. Bazı ülkelerde araştırma reaktörü veya SMR fizibilite çalışmaları yürütülmektedir.`;
+      document.getElementById('detail-source').textContent = "IAEA PRIS & WNA";
+    }
+
+    window.selectCountryByName = function(engName) {
+      selectCountry(engName);
+
+      const node = d3.select(`#country-${normalizeString(engName)}`).node();
+      if (node && path) {
+        const bounds = path.bounds(d3.select(node).datum());
+        const dx = bounds[1][0] - bounds[0][0];
+        const dy = bounds[1][1] - bounds[0][1];
+        const x = (bounds[0][0] + bounds[1][0]) / 2;
+        const y = (bounds[0][1] + bounds[1][1]) / 2;
+
+        const container = document.getElementById('map-container');
+        const width = container.clientWidth;
+        const height = container.clientHeight;
+
+        const scale = Math.max(1, Math.min(6, 0.75 / Math.max(dx / width, dy / height)));
+        const translate = [width / 2 - scale * x, height / 2 - scale * y];
+
+        svg.transition()
+          .duration(750)
+          .call(zoom.transform, d3.zoomIdentity.translate(translate[0], translate[1]).scale(scale));
+      }
+    };
+
+    window.resetZoom = function() {
+      svg.transition().duration(600).call(zoom.transform, d3.zoomIdentity);
+    };
+
+    const searchInput = document.getElementById('countrySearchInput');
+    searchInput.addEventListener('input', function(e) {
+      const query = e.target.value.trim().toLowerCase();
+      if (!query) return;
+
+      const matchedKey = aliasMap[query];
+      if (matchedKey) {
+        selectCountryByName(matchedKey);
+        return;
+      }
+
+      for (const [alias, standardName] of Object.entries(aliasMap)) {
+        if (alias.startsWith(query)) {
+          selectCountryByName(standardName);
+          break;
+        }
+      }
+    });
+
+    window.downloadReport = function() {
+      const data = nuclearDatabase[selectedCountryName] || {
+        name: selectedCountryName,
+        capacity: "0 GW",
+        generation: "0 TWh",
+        share: "%0",
+        reactors: "0 Reaktör",
+        source: "IAEA PRIS / WNA"
+      };
+
+      const reportText = `[Nükleer Enerji Ülke Raporu - EnergyCrest]\nÜlke: ${data.name}\nKurulu Güç: ${data.capacity}\nYıllık Üretim: ${data.generation}\nElektrik Payı: ${data.share}\nReaktör Sayısı: ${data.reactors}\nKaynak: ${data.source}`;
+
+      const tempTextArea = document.createElement("textarea");
+      tempTextArea.value = reportText;
+      document.body.appendChild(tempTextArea);
+      tempTextArea.select();
+      document.execCommand('copy');
+      document.body.removeChild(tempTextArea);
+
+      const toast = document.getElementById('toast');
+      toast.textContent = `${data.name} verileri panoya kopyalandı!`;
+      toast.classList.remove('translate-y-20', 'opacity-0');
+
+      setTimeout(() => {
+        toast.classList.add('translate-y-20', 'opacity-0');
+      }, 2500);
+    };
+
+    // -------------------------------------------------------------
+    // 4. 20 SORU & CEVAP AKORDİYONU
+    // -------------------------------------------------------------
+    function renderAccordion() {
+      const listContainer = document.getElementById('faq-accordion-list');
+      listContainer.innerHTML = '';
+
+      faqData.forEach((item, index) => {
+        const itemEl = document.createElement('div');
+        itemEl.className = 'border border-slate-800 bg-deep-900/70 rounded-2xl overflow-hidden transition-colors hover:border-slate-700';
+
+        itemEl.innerHTML = `
+          <button type="button" class="w-full px-5 py-4 text-left flex items-center justify-between gap-4 focus:outline-none" onclick="toggleAccordion(${index})">
+            <span class="text-sm sm:text-base font-semibold text-slate-200">${item.q}</span>
+            <div id="faq-icon-${index}" class="w-7 h-7 rounded-lg bg-slate-800 flex items-center justify-center text-nuclear-400 shrink-0 transition-transform duration-200">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path>
+              </svg>
+            </div>
+          </button>
+          <div id="faq-body-${index}" class="hidden px-5 pb-5 pt-1 text-xs sm:text-sm text-slate-400 leading-relaxed border-t border-slate-800/40">
+            ${item.a}
+          </div>
+        `;
+
+        listContainer.appendChild(itemEl);
+      });
+    }
+
+    window.toggleAccordion = function(index) {
+      const body = document.getElementById(`faq-body-${index}`);
+      const icon = document.getElementById(`faq-icon-${index}`);
+      const isOpen = !body.classList.contains('hidden');
+
+      if (isOpen) {
+        body.classList.add('hidden');
+        icon.classList.remove('rotate-180');
+      } else {
+        body.classList.remove('hidden');
+        icon.classList.add('rotate-180');
+      }
+    };
+
+    window.onload = function() {
+      initMap();
+      populateCountryTable();
+      renderAccordion();
+    };
+  </script>
+</body>
+</html>
